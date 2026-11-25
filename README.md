@@ -1,91 +1,72 @@
-# MinhaCorretora — para corretora de seguros
+# MinhaCorretora — sistema para corretora de seguros
 
-Painel web de indicadores para uma corretora de seguros: carteira de clientes,
-apólices, parcelas, comissões, renovações, cancelamentos e sinistros, com
-importação dos relatórios das seguradoras.
+Sistema web de uma corretora de seguros: clientes, cotações (inclusive pelas APIs
+das seguradoras), apólices, atendimentos e sinistros, comissões pelo extrato de cada
+seguradora, pendências administrativas e financeiras, relatórios e dashboards
+(produção, projeção de renovação, comparativo entre ciclos e vendas das lojas).
 
 > Este repositório traz **só o código e a estrutura do banco**. Não há dados de
-> clientes, apólices nem arquivos importados — o banco nasce vazio.
+> clientes, apólices, funcionários nem arquivos importados: o banco nasce vazio.
 
 ## Stack
 
-| Camada     | Tecnologia                                           |
-|------------|------------------------------------------------------|
-| Backend    | Node.js 22+ · TypeScript · Express 5                 |
-| Frontend   | React 19 · TypeScript · Vite 6                       |
-| Banco      | MySQL 8.4 LTS                                        |
-| Integração | Relatórios das seguradoras (xlsx/xls/csv/PDF)          |
+| Camada   | Tecnologia                                                          |
+|----------|---------------------------------------------------------------------|
+| Frontend | Next.js 16 (App Router) · React 19 · TypeScript · CSS próprio       |
+| Backend  | Node.js · Fastify 5 · TypeScript · Better Auth                      |
+| Banco    | PostgreSQL · Prisma 7 (schema e migrations)                         |
 
 ## Como rodar localmente
 
 ### 1. Pré-requisitos
 
-- Node.js 22 ou superior (veja `.nvmrc`)
-- MySQL 8.4
+- Node.js 22 ou superior
+- PostgreSQL 16 ou superior
 
 ### 2. Banco de dados
 
-Crie o banco e os dois usuários — um só com DML para a aplicação
-(`minhacorretora_bi_app`) e outro com DDL para as migrations (`minhacorretora_bi_migrator`).
-O roteiro está em
-[`database/security/001_usuario_aplicacao.sql`](database/security/001_usuario_aplicacao.sql)
-— **troque as senhas antes de rodar**.
+Crie dois usuários e o banco: `minhacorretora`, dono das tabelas (usado só pelas
+migrations), e `minhacorretora_app`, que só lê e grava dados (usado pela aplicação).
+**Troque as senhas.**
 
 ```sql
-CREATE DATABASE minhacorretora_bi CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;
+CREATE ROLE minhacorretora     LOGIN CREATEDB PASSWORD 'troque-esta-senha';
+CREATE ROLE minhacorretora_app LOGIN PASSWORD 'troque-esta-senha';
+CREATE DATABASE minhacorretora OWNER minhacorretora;
 ```
 
-### 3. Backend
+### 3. Configuração
 
 ```bash
-cd backend
-cp .env.example .env      # preencha banco, JWT, SMTP etc.
-npm install
-npm run db:migrate        # aplica migrations e seeds (controla _migrations por hash)
-npm run db:seed:admin -- --nome "Seu Nome" --email voce@exemplo.com.br
-npm run dev               # http://localhost:3333/api
+cp .env.example .env      # preencha as senhas e o BETTER_AUTH_SECRET
+npm install               # instala os três workspaces e gera o Prisma Client
+npm run db:deploy         # aplica as migrations
+npm run criar-admin -w backend   # primeiro administrador (pede nome, e-mail e senha)
 ```
 
-### 4. Frontend
+### 4. Subir
 
 ```bash
-cd frontend
-cp .env.example .env
-npm install
-npm run dev               # http://localhost:5173
+npm run dev               # backend em :3333 e frontend em http://localhost:3000
 ```
 
-## Scripts úteis
+## Comandos úteis
 
-| Onde     | Comando                 | O que faz                                 |
-|----------|-------------------------|-------------------------------------------|
-| backend  | `npm run dev`           | API em modo watch                         |
-| backend  | `npm test`              | Testes (`node:test` via tsx)              |
-| backend  | `npm run lint`          | ESLint                                    |
-| backend  | `npm run db:migrate`    | Aplica migrations e seeds                 |
-| backend  | `npm run db:seed:admin` | Cria o primeiro administrador             |
-| frontend | `npm run dev`           | Vite em modo desenvolvimento              |
-| frontend | `npm run build`         | Typecheck + build de produção             |
-| frontend | `npm run typecheck`     | Checagem de tipos (`tsc -b`)              |
+| Comando                   | O que faz                                        |
+|---------------------------|--------------------------------------------------|
+| `npm run dev`             | Backend e frontend juntos, em modo watch         |
+| `npm run typecheck`       | Checagem de tipos do backend e do frontend       |
+| `npm run lint`            | ESLint do frontend                               |
+| `npm run db:status`       | Situação das migrations                          |
+| `npm run db:deploy`       | Aplica as migrations pendentes                   |
+| `npm run db:generate`     | Gera o Prisma Client de novo                     |
 
 ## Princípios
 
-- **SQL só nos repositórios**, sempre com placeholder `?`. Controller não
-  conhece SQL; service não escreve SQL.
-- **Migration aplicada não se edita** — crie uma nova.
-- Senhas com **Argon2id**; access token JWT em memória e refresh token rotativo
-  em cookie `HttpOnly` + `SameSite=strict`.
-- **Permissão, nunca papel**: cada rota exige uma permissão (`exigirPermissao`);
-  papéis são dados configuráveis.
-- IDs internos `BIGINT`; o que sai na API é o `uuid` (`BIN_TO_UUID(x, 1)`).
+- **Migration aplicada não se edita**: crie uma nova (`npm run migrate:criar -w db`).
+- A aplicação conecta com `minhacorretora_app`, que **não** tem DDL; nos logs de
+  auditoria só pode `SELECT` e `INSERT`.
+- Cadastro público desligado: usuários são criados pelo administrador.
+- Credenciais das APIs das seguradoras ficam só no `.env`; o banco guarda apenas o
+  **nome** da variável.
 - Segredos só no `.env`, que **nunca** vai para o git (veja `.gitignore`).
-
-## Documentação
-
-- [Arquitetura](docs/ARQUITETURA.md)
-- [Modelo de dados](docs/DESIGN-DADOS.md)
-- [Segurança](docs/SEGURANCA.md)
-- [Backend](backend/README.md) · [Frontend](frontend/README.md) · [Banco](database/README.md)
-- [Código por seguradora](backend/src/seguradoras/LEIA-ME.md)
-
-

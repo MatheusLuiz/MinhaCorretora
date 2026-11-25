@@ -1,39 +1,41 @@
+'use client';
+
 import { useEffect, useRef, useState } from 'react';
+import { useRouter } from 'next/navigation';
 
 import { Icone } from '@/components/Icone';
 import { OPCOES_TEMA, SeletorTema } from '@/components/SeletorTema';
-import { useAuth } from '@/hooks/useAuth';
-import {
-  aplicarTema,
-  gravarTema,
-  lerTema,
-  observarTemaDoSistema,
-  temaEfetivo,
-  type TemaVisivel,
-} from '@/lib/tema';
+import { authClient } from '@/lib/auth-client';
+import { aplicarTema, gravarTema, lerTema, observarTemaDoSistema, temaEfetivo, type TemaVisivel } from '@/lib/tema';
 
-// Papel ausente daqui aparece pela chave.
-const ROTULO_PAPEL: Record<string, string> = {
-  admin: 'Administrador',
-  gestor: 'Gestor',
-  corretor_corretora: 'Corretor — Corretora',
-  corretor_loja: 'Corretor — Loja',
-  corretor_renovacao: 'Corretor — Renovação',
-  parcelas: 'Parcelas',
-};
+export interface UsuarioDoMenu {
+  nome: string;
+  email: string;
+  perfil: string | null;
+}
 
-/** Nome do usuário com menu suspenso. */
-export function MenuUsuario(): React.JSX.Element {
-  const { usuario, sair } = useAuth();
+/**
+ * Nome do usuário com menu suspenso (modelo do projeto antigo).
+ *
+ *  • fecha ao clicar fora (`pointerdown` cobre clique e toque);
+ *  • fecha no `Esc` devolvendo o foco ao gatilho;
+ *  • `aria-expanded` no gatilho para o leitor de tela.
+ */
+export function MenuUsuario({ usuario }: { usuario: UsuarioDoMenu }): React.JSX.Element {
+  const router = useRouter();
   const [aberto, setAberto] = useState(false);
-  const [tema, setTema] = useState<TemaVisivel>(() => temaEfetivo());
+  // 'claro' no servidor; o valor real (localStorage/sistema) entra após montar,
+  // para o HTML do servidor e o do navegador coincidirem.
+  const [tema, setTema] = useState<TemaVisivel>('claro');
   const [seletorTema, setSeletorTema] = useState(false);
 
   const container = useRef<HTMLDivElement>(null);
   const gatilho = useRef<HTMLButtonElement>(null);
 
-  // Sem escolha gravada, acompanha o tema do sistema ao vivo.
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- sincroniza com localStorage, que só existe no navegador
+    setTema(temaEfetivo());
+    // Enquanto a pessoa não escolheu, o Windows manda; depois da escolha, não.
     if (lerTema() !== 'sistema') return;
     return observarTemaDoSistema(() => setTema(temaEfetivo()));
   }, []);
@@ -44,10 +46,15 @@ export function MenuUsuario(): React.JSX.Element {
     gravarTema(proximo);
   }
 
+  async function sair(): Promise<void> {
+    await authClient.signOut();
+    router.replace('/login');
+    router.refresh();
+  }
+
   useEffect(() => {
     if (!aberto) return;
 
-    // `pointerdown` cobre toque e chega antes do `click` do alvo.
     function aoApontar(evento: PointerEvent): void {
       if (!container.current?.contains(evento.target as Node)) setAberto(false);
     }
@@ -61,7 +68,6 @@ export function MenuUsuario(): React.JSX.Element {
 
     document.addEventListener('pointerdown', aoApontar);
     document.addEventListener('keydown', aoTeclar);
-
     return () => {
       document.removeEventListener('pointerdown', aoApontar);
       document.removeEventListener('keydown', aoTeclar);
@@ -70,12 +76,7 @@ export function MenuUsuario(): React.JSX.Element {
 
   return (
     <div className="menu-usuario" ref={container}>
-      <SeletorTema
-        aberto={seletorTema}
-        atual={tema}
-        aoEscolher={escolherTema}
-        aoFechar={() => setSeletorTema(false)}
-      />
+      <SeletorTema aberto={seletorTema} atual={tema} aoEscolher={escolherTema} aoFechar={() => setSeletorTema(false)} />
 
       <button
         ref={gatilho}
@@ -86,12 +87,12 @@ export function MenuUsuario(): React.JSX.Element {
         aria-haspopup="menu"
       >
         <span className="menu-usuario__dados">
-          <strong>{usuario?.nome}</strong>
-          <small>{ROTULO_PAPEL[usuario?.papel ?? ''] ?? usuario?.papel}</small>
+          <strong>{usuario.nome}</strong>
+          <small>{usuario.perfil ?? 'Sem perfil'}</small>
         </span>
 
         <span className="menu-usuario__avatar" aria-hidden="true">
-          {iniciais(usuario?.nome)}
+          {iniciais(usuario.nome)}
         </span>
 
         <span className={`menu-usuario__seta${aberto ? ' menu-usuario__seta--aberta' : ''}`}>
@@ -103,11 +104,11 @@ export function MenuUsuario(): React.JSX.Element {
         <div className="menu-usuario__painel" role="menu">
           <header className="menu-usuario__cabecalho">
             <span className="menu-usuario__avatar menu-usuario__avatar--grande" aria-hidden="true">
-              {iniciais(usuario?.nome)}
+              {iniciais(usuario.nome)}
             </span>
             <span className="menu-usuario__identidade">
-              <strong>{usuario?.nome}</strong>
-              <small>{usuario?.email}</small>
+              <strong>{usuario.nome}</strong>
+              <small>{usuario.email}</small>
             </span>
           </header>
 
@@ -143,12 +144,7 @@ export function MenuUsuario(): React.JSX.Element {
           </div>
 
           <div className="menu-usuario__grupo">
-            <button
-              type="button"
-              className="menu-usuario__item menu-usuario__item--sair"
-              role="menuitem"
-              onClick={() => void sair()}
-            >
+            <button type="button" className="menu-usuario__item menu-usuario__item--sair" role="menuitem" onClick={() => void sair()}>
               <Icone nome="sair" tamanho={16} />
               Sair
             </button>
@@ -161,10 +157,8 @@ export function MenuUsuario(): React.JSX.Element {
 
 function iniciais(nome: string | undefined): string {
   if (!nome) return '?';
-
   const partes = nome.trim().split(/\s+/);
   const primeira = partes[0]?.[0] ?? '';
   const ultima = partes.length > 1 ? (partes[partes.length - 1]?.[0] ?? '') : '';
-
   return (primeira + ultima).toUpperCase();
 }

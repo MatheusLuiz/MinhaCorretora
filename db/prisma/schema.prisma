@@ -1,0 +1,1663 @@
+generator client {
+  provider        = "prisma-client"
+  output          = "../../backend/src/generated/prisma"
+  previewFeatures = ["views", "partialIndexes"]
+}
+
+datasource db {
+  provider = "postgresql"
+  schemas  = ["app", "auth", "acesso", "auditoria", "integracao"]
+}
+
+// =====================================================================
+// IMPORTANTE: CHECKs, triggers, funções, views e GRANTs NÃO são criados
+// pelo Prisma. Eles ficam em SQL manual dentro das migrations
+// (prisma migrate dev --create-only e editar o migration.sql).
+// Veja db/ESTRUTURA.md.
+// =====================================================================
+
+// ---------------------------------------------------------------------
+// Schema auth: Better Auth (gerado com `npx auth@1.7.18 generate` e
+// ajustado: @@schema, colunas snake_case, timestamptz, perfil/setor).
+// A senha (hash) fica SOMENTE em Account.password.
+// ---------------------------------------------------------------------
+
+model User {
+  id                      String                  @id
+  name                    String
+  email                   String                  @unique(map: "user_email_uk")
+  emailVerified           Boolean                 @default(false) @map("email_verified")
+  image                   String?
+  createdAt               DateTime                @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt               DateTime                @updatedAt @map("updated_at") @db.Timestamptz(6)
+  perfilId                Int?                    @map("perfil_id")
+  setorId                 Int?                    @map("setor_id")
+  /// false = desabilitado: não entra no sistema (bloqueado no login) e sessões são encerradas.
+  ativo                   Boolean                 @default(true)
+  sessions                Session[]
+  accounts                Account[]
+  /// Apólices e cotações pertencem ao USUÁRIO responsável (corretor), não o cliente ao usuário.
+  apolices                apolice[]
+  cotacoes                cotacao[]
+  /// Atendimentos que registrou na ficha dos clientes
+  atendimentos            atendimento[]           @relation("atendimento_usuario")
+  /// Atendimentos que encerrou (concluiu/cancelou)
+  atendimentos_encerrados atendimento[]           @relation("atendimento_encerrado_por")
+  atendimento_andamentos  atendimento_andamento[]
+  sinistros               sinistro[]
+  pessoas_especiais       pessoa[]                @relation("pessoa_especial")
+  importacoes             importacao[]
+  comissoes_arquivos      comissao_arquivo[]
+  importacoes_pendentes   importacao_pendente[]   @relation("pendencia_usuario")
+  comissoes_pendentes     comissao_pendente[]
+  pendencias_resolvidas   importacao_pendente[]   @relation("pendencia_resolvida")
+  pagamentos_resolvidos   pendencia_pagamento[]
+  documentos_cadastrados  pendencia_documento[]   @relation("pendencia_documento_usuario")
+  documentos_resolvidos   pendencia_documento[]   @relation("pendencia_documento_resolvida")
+  funcionario             funcionario?
+  perfil                  perfil?                 @relation(fields: [perfilId], references: [id], onDelete: Restrict, map: "user_perfil_fk")
+  setor                   setor?                  @relation(fields: [setorId], references: [id], onDelete: Restrict, map: "user_setor_fk")
+
+  @@index([perfilId], map: "user_perfil_ix")
+  @@index([setorId], map: "user_setor_ix")
+  @@map("user")
+  @@schema("auth")
+}
+
+model Session {
+  id        String   @id
+  expiresAt DateTime @map("expires_at") @db.Timestamptz(6)
+  token     String   @unique(map: "session_token_uk")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+  ipAddress String?  @map("ip_address")
+  userAgent String?  @map("user_agent")
+  userId    String   @map("user_id")
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade, map: "session_user_fk")
+
+  @@index([userId], map: "session_user_ix")
+  @@map("session")
+  @@schema("auth")
+}
+
+model Account {
+  id                    String    @id
+  accountId             String    @map("account_id")
+  providerId            String    @map("provider_id")
+  userId                String    @map("user_id")
+  user                  User      @relation(fields: [userId], references: [id], onDelete: Cascade, map: "account_user_fk")
+  accessToken           String?   @map("access_token")
+  refreshToken          String?   @map("refresh_token")
+  idToken               String?   @map("id_token")
+  accessTokenExpiresAt  DateTime? @map("access_token_expires_at") @db.Timestamptz(6)
+  refreshTokenExpiresAt DateTime? @map("refresh_token_expires_at") @db.Timestamptz(6)
+  scope                 String?
+  password              String?
+  createdAt             DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt             DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@index([userId], map: "account_user_ix")
+  @@map("account")
+  @@schema("auth")
+}
+
+model Verification {
+  id         String   @id
+  identifier String
+  value      String
+  expiresAt  DateTime @map("expires_at") @db.Timestamptz(6)
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt  DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@index([identifier], map: "verification_identifier_ix")
+  @@map("verification")
+  @@schema("auth")
+}
+
+// ---------------------------------------------------------------------
+// Schema acesso: setores, perfis, telas e permissões por perfil.
+// ---------------------------------------------------------------------
+
+model setor {
+  id            Int           @id @default(autoincrement())
+  nome          String        @unique(map: "setor_nome_uk") @db.Citext
+  ativo         Boolean       @default(true)
+  criado_em     DateTime      @default(now()) @db.Timestamptz(6)
+  atualizado_em DateTime      @default(now()) @db.Timestamptz(6)
+  usuarios      User[]
+  funcionarios  funcionario[]
+
+  @@schema("acesso")
+}
+
+model perfil {
+  id               Int                     @id @default(autoincrement())
+  nome             String                  @unique(map: "perfil_nome_uk") @db.Citext
+  descricao        String?
+  ativo            Boolean                 @default(true)
+  /// Pode escolher o produtor da cotação (senão é o funcionário do próprio usuário, travado) — 11/11/2026
+  escolhe_produtor Boolean                 @default(false)
+  criado_em        DateTime                @default(now()) @db.Timestamptz(6)
+  atualizado_em    DateTime                @default(now()) @db.Timestamptz(6)
+  usuarios         User[]
+  permissoes       perfil_tela_permissao[]
+
+  @@schema("acesso")
+}
+
+model tela {
+  id            Int                     @id @default(autoincrement())
+  codigo        String                  @unique(map: "tela_codigo_uk") @db.Citext
+  nome          String
+  /// NULL = opção do modal Configurações (não é uma página com rota).
+  rota          String?                 @unique(map: "tela_rota_uk")
+  criado_em     DateTime                @default(now()) @db.Timestamptz(6)
+  atualizado_em DateTime                @default(now()) @db.Timestamptz(6)
+  permissoes    perfil_tela_permissao[]
+
+  @@schema("acesso")
+}
+
+model perfil_tela_permissao {
+  perfil_id       Int
+  tela_id         Int
+  pode_visualizar Boolean  @default(false)
+  pode_incluir    Boolean  @default(false)
+  pode_editar     Boolean  @default(false)
+  pode_excluir    Boolean  @default(false)
+  criado_em       DateTime @default(now()) @db.Timestamptz(6)
+  atualizado_em   DateTime @default(now()) @db.Timestamptz(6)
+  perfil          perfil   @relation(fields: [perfil_id], references: [id], onDelete: Cascade, map: "perfil_tela_permissao_perfil_fk")
+  tela            tela     @relation(fields: [tela_id], references: [id], onDelete: Cascade, map: "perfil_tela_permissao_tela_fk")
+
+  @@id([perfil_id, tela_id], map: "perfil_tela_permissao_pkey")
+  @@index([tela_id], map: "perfil_tela_permissao_tela_ix")
+  @@schema("acesso")
+}
+
+// ---------------------------------------------------------------------
+// Schema auditoria: logs. minhacorretora_app só tem SELECT e INSERT aqui.
+// usuario_id sem FK de propósito: o log sobrevive à exclusão do usuário.
+// ---------------------------------------------------------------------
+
+/// Preenchida pela trigger auditoria.fn_auditar(); a aplicação não grava aqui.
+model log_auditoria {
+  id               BigInt   @id @default(autoincrement())
+  schema           String
+  tabela           String
+  registro_id      String?
+  acao             String
+  dados_antes      Json?
+  dados_depois     Json?
+  campos_alterados String[]
+  usuario_id       String?
+  ip               String?  @db.Inet
+  data_hora        DateTime @default(now()) @db.Timestamptz(6)
+
+  @@index([schema, tabela, registro_id], map: "log_auditoria_registro_ix")
+  @@index([usuario_id], map: "log_auditoria_usuario_ix")
+  @@index([data_hora], map: "log_auditoria_data_hora_ix")
+  @@schema("auditoria")
+}
+
+/// Gravada pela aplicação (src/lib/log-acesso.ts) a partir dos hooks do Better Auth.
+model log_acesso {
+  id         BigInt   @id @default(autoincrement())
+  usuario_id String?
+  email      String?  @db.Citext
+  evento     String
+  ip         String?  @db.Inet
+  user_agent String?
+  detalhe    String?
+  data_hora  DateTime @default(now()) @db.Timestamptz(6)
+
+  @@index([usuario_id], map: "log_acesso_usuario_ix")
+  @@index([email], map: "log_acesso_email_ix")
+  @@index([data_hora], map: "log_acesso_data_hora_ix")
+  @@schema("auditoria")
+}
+
+// ---------------------------------------------------------------------
+// Schema integracao: APIs externas, logs e caches.
+// NUNCA guardar chave de API no banco: variavel_ambiente guarda só o
+// NOME da variável do .env (ex.: BRASILAPI_TOKEN).
+// ---------------------------------------------------------------------
+
+/// Cadastro de APIs. Mesmo tipo com prioridades diferentes = API reserva (1 = principal).
+model integracao {
+  id                Int                  @id @default(autoincrement())
+  codigo            String               @unique(map: "integracao_codigo_uk") @db.Citext
+  nome              String
+  tipo              String
+  base_url          String?
+  ativo             Boolean              @default(true)
+  prioridade        Int                  @default(1)
+  timeout_ms        Int                  @default(5000)
+  variavel_ambiente String?
+  niveis            Int[]                @db.SmallInt
+  observacao        String?
+  /// Parâmetros sem segredo (coberturas padrão, questionário...); segredos ficam no .env (migration 75)
+  configuracao      Json                 @default("{}")
+  criado_em         DateTime             @default(now()) @db.Timestamptz(6)
+  atualizado_em     DateTime             @default(now()) @db.Timestamptz(6)
+  logs              integracao_log[]
+  calculos          cotacao_calculo[]
+  consultas         consulta_documento[]
+  veiculos          veiculo_cache[]
+  seguradoras       seguradora[]
+
+  @@index([tipo, ativo, prioridade], map: "integracao_tipo_prioridade_ix")
+  @@schema("integracao")
+}
+
+/// Uma linha por chamada de API. minhacorretora_app só tem SELECT e INSERT.
+/// Cada cálculo feito pela API da seguradora (botão Calcular da cotação; migration 75).
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model cotacao_calculo {
+  id               BigInt     @id @default(autoincrement())
+  cotacao_id       Int
+  seguradora_id    Int
+  integracao_id    Int
+  usuario_id       String?
+  /// cotada / recusada / erro
+  situacao         String
+  protocolo        String?
+  mensagem         String?
+  ofertas          Json       @default("[]")
+  oferta_escolhida String?
+  duracao_ms       Int?
+  data_hora        DateTime   @default(now()) @db.Timestamptz(6)
+  cotacao          cotacao    @relation(fields: [cotacao_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  seguradora       seguradora @relation(fields: [seguradora_id], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  integracao       integracao @relation(fields: [integracao_id], references: [id], onDelete: Restrict, onUpdate: NoAction)
+
+  @@index([cotacao_id, seguradora_id, data_hora(sort: Desc)], map: "cotacao_calculo_cotacao_ix")
+  @@index([data_hora], map: "cotacao_calculo_data_hora_ix")
+  @@schema("integracao")
+}
+
+model integracao_log {
+  id            BigInt     @id @default(autoincrement())
+  integracao_id Int
+  usuario_id    String?
+  requisicao    Json?
+  status_http   Int?
+  sucesso       Boolean
+  duracao_ms    Int?
+  erro          String?
+  data_hora     DateTime   @default(now()) @db.Timestamptz(6)
+  integracao    integracao @relation(fields: [integracao_id], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "integracao_log_integracao_fk")
+
+  @@index([integracao_id, data_hora], map: "integracao_log_integracao_ix")
+  @@index([data_hora], map: "integracao_log_data_hora_ix")
+  @@schema("integracao")
+}
+
+/// Cache de consultas de CPF/CNPJ (nível 1 = dígito, 2 = situação, 3 = dados completos).
+model consulta_documento {
+  id            BigInt      @id @default(autoincrement())
+  pessoa_id     Int?
+  documento     String
+  tipo          String
+  nivel         Int         @db.SmallInt
+  situacao      String?
+  dados_retorno Json?
+  integracao_id Int?
+  consultado_em DateTime    @default(now()) @db.Timestamptz(6)
+  valido_ate    DateTime?   @db.Timestamptz(6)
+  pessoa        pessoa?     @relation(fields: [pessoa_id], references: [id], onDelete: SetNull, onUpdate: NoAction, map: "consulta_documento_pessoa_fk")
+  integracao    integracao? @relation(fields: [integracao_id], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "consulta_documento_integracao_fk")
+
+  @@index([documento, nivel, valido_ate], map: "consulta_documento_busca_ix")
+  @@index([pessoa_id], map: "consulta_documento_pessoa_ix")
+  @@index([integracao_id], map: "consulta_documento_integracao_ix")
+  @@index([valido_ate], map: "consulta_documento_valido_ate_ix")
+  @@schema("integracao")
+}
+
+/// Cache de CEP (só números).
+model cep_cache {
+  cep           String     @id @db.Char(8)
+  logradouro    String?
+  bairro        String?
+  municipio_id  Int?
+  consultado_em DateTime   @default(now()) @db.Timestamptz(6)
+  municipio     municipio? @relation(fields: [municipio_id], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "cep_cache_municipio_fk")
+
+  @@index([municipio_id], map: "cep_cache_municipio_ix")
+  @@index([consultado_em], map: "cep_cache_consultado_em_ix")
+  @@schema("integracao")
+}
+
+view vw_usuario_permissao {
+  usuario_id      String
+  usuario         String
+  email           String
+  setor           String?
+  perfil          String
+  tela_codigo     String
+  tela            String
+  rota            String?
+  pode_visualizar Boolean
+  pode_incluir    Boolean
+  pode_editar     Boolean
+  pode_excluir    Boolean
+
+  @@unique([usuario_id, tela_codigo])
+  @@schema("acesso")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model apolice {
+  id                    Int                   @id @default(autoincrement())
+  pessoa_id             Int
+  cotacao_id            Int?
+  status_apolice_id     Int
+  /// Novo, Renovação... (app.tipo_seguro). Se o tipo exige, apolice_anterior_id é obrigatório (trigger).
+  tipo_seguro_id        Int
+  /// Usuário responsável no sistema (opcional: apólice carregada do sistema antigo não tem).
+  usuario_id            String?
+  apolice_anterior_id   Int?
+  inicio_vigencia       DateTime              @db.Date
+  fim_vigencia          DateTime              @db.Date
+  criado_em             DateTime              @default(now()) @db.Timestamptz(6)
+  atualizado_em         DateTime              @default(now()) @db.Timestamptz(6)
+  seguradora_id         Int
+  /// Escritório, Teleport - Loja... (app.grupo_producao): a produção é diferenciada na apólice.
+  grupo_producao_id     Int
+  numero                String?
+  ramo_id               Int
+  emitida_em            DateTime?             @db.Date
+  premio_liquido        Decimal?              @db.Decimal(14, 2)
+  premio_total          Decimal?              @db.Decimal(14, 2)
+  /// Comissão da corretora (coluna "Comissão" do relatório de produção do Quiver; usuário, 12/11/2026: dashboard Comparativo).
+  comissao              Decimal?              @db.Decimal(14, 2)
+  /// Comissão como veio do Quiver quando foi CORRIGIDA no sistema (senão NULL); comissao_correcao diz como.
+  comissao_quiver       Decimal?              @db.Decimal(14, 2)
+  /// Como a comissão foi corrigida (ex.: "vírgula (÷100)"); NULL = valor do Quiver.
+  comissao_correcao     String?
+  /// Fechamento: funcionário da corretora que fechou (no máximo um dos dois: CHECK apolice_um_corretor_ck).
+  funcionario_id        Int?
+  /// Fechamento: funcionário de loja que fechou (grupo Teleport - Loja).
+  produtor_loja_id      Int?
+  /// sistema = criada aqui; quiver = sistema antigo; teleport = relatório do Teleport; quiver_relatorio = relatório de produção do Quiver (cargas: renovação pode vir sem a anterior).
+  origem                String                @default("sistema")
+  /// Id na origem: apólice do sistema antigo (quiver), Certificado TELEPORT (teleport) ou Código do Documento do Quiver (quiver_relatorio).
+  id_origem             BigInt?
+  /// Corretor como estava no Quiver (ex.: EMISSÃO QUIVER).
+  corretor_origem       String?
+  /// Grupo de produção como estava no Quiver (ex.: FULANO/REN.VIP).
+  grupo_producao_origem String?
+  /// Canal de venda (app.canal_venda): Central de Renovação, Credi, Porto Atendimento...
+  canal_venda_id        Int?
+  /// Local do canal: loja (canal que pede loja) ou PA da Credi (canal que pede PA)
+  loja_id               Int?
+  pa_credi_id           Int?
+  /// Carro novo (true) ou usado (false); NULL = não informado
+  veiculo_zero_km       Boolean?
+  /// Emitida pelo Teleport (produtor de loja = sempre)
+  via_teleport          Boolean               @default(false)
+  grupo_producao        grupo_producao        @relation(fields: [grupo_producao_id], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "apolice_grupo_producao_fk")
+  ramo                  ramo                  @relation(fields: [ramo_id], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "apolice_ramo_fk")
+  funcionario           funcionario?          @relation(fields: [funcionario_id], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "apolice_funcionario_fk")
+  produtor_loja         produtor_loja?        @relation(fields: [produtor_loja_id], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "apolice_produtor_loja_fk")
+  apolice_anterior      apolice?              @relation("apolice_renovacao", fields: [apolice_anterior_id], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "apolice_anterior_fk")
+  renovacoes            apolice[]             @relation("apolice_renovacao")
+  cotacao               cotacao?              @relation("apolice_da_cotacao", fields: [cotacao_id, pessoa_id], references: [id, pessoa_id], onUpdate: NoAction, map: "apolice_cotacao_fk")
+  /// Cotações abertas para renovar esta apólice
+  cotacoes_renovacao    cotacao[]             @relation("cotacao_renova_apolice")
+  pessoa                pessoa                @relation(fields: [pessoa_id], references: [id], onUpdate: NoAction, map: "apolice_pessoa_fk")
+  status_apolice        status_apolice        @relation(fields: [status_apolice_id], references: [id], onUpdate: NoAction, map: "apolice_status_fk")
+  seguradora            seguradora            @relation(fields: [seguradora_id], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "apolice_seguradora_fk")
+  tipo_seguro           tipo_seguro           @relation(fields: [tipo_seguro_id], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "apolice_tipo_seguro_fk")
+  usuario               User?                 @relation(fields: [usuario_id], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "apolice_usuario_fk")
+  /// Se a apólice veio de cotação, a seguradora tem que ser uma das cotadas nela.
+  cotacao_seguradora    cotacao_seguradora?   @relation(fields: [cotacao_id, seguradora_id], references: [cotacao_id, seguradora_id], onDelete: Restrict, onUpdate: NoAction, map: "apolice_cotacao_seguradora_fk")
+  pessoa_ocorrencia     pessoa_ocorrencia[]
+  importacoes_pendentes importacao_pendente[]
+  comissoes_pendentes   comissao_pendente[]
+  atendimentos          atendimento[]
+  pendencia_pagamento   pendencia_pagamento?
+  pendencias_documento  pendencia_documento[]
+
+  canal_venda canal_venda? @relation(fields: [canal_venda_id], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "apolice_canal_venda_fk")
+  loja        loja?        @relation(fields: [loja_id], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "apolice_loja_fk")
+  pa_credi    pa_credi?    @relation(fields: [pa_credi_id], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "apolice_pa_credi_fk")
+
+  @@unique([id, pessoa_id], map: "apolice_id_pessoa_uk")
+  @@unique([origem, id_origem], map: "apolice_origem_uk")
+  @@index([apolice_anterior_id], map: "apolice_anterior_ix")
+  @@index([cotacao_id], map: "apolice_cotacao_ix")
+  @@index([pessoa_id], map: "apolice_pessoa_ix")
+  @@index([status_apolice_id], map: "apolice_status_ix")
+  @@index([seguradora_id], map: "apolice_seguradora_ix")
+  @@index([tipo_seguro_id], map: "apolice_tipo_seguro_ix")
+  @@index([usuario_id], map: "apolice_usuario_ix")
+  @@index([grupo_producao_id], map: "apolice_grupo_producao_ix")
+  @@index([ramo_id], map: "apolice_ramo_ix")
+  @@index([funcionario_id], map: "apolice_funcionario_ix")
+  @@index([produtor_loja_id], map: "apolice_produtor_loja_ix")
+  @@index([numero], map: "apolice_numero_ix")
+  @@index([canal_venda_id], map: "apolice_canal_venda_ix")
+  @@index([loja_id], map: "apolice_loja_ix")
+  @@index([pa_credi_id], map: "apolice_pa_credi_ix")
+  @@schema("app")
+}
+
+/// Funcionários das lojas (vendedores das concessionárias; carga do DTWH). Quem produz seguro fica em produtor_loja.
+model funcionario_loja {
+  id            Int      @id @default(autoincrement())
+  nome          String
+  /// Loja onde trabalha (app.loja)
+  loja_id       Int?
+  email         String?  @unique(map: "funcionario_loja_email_uk") @db.Citext
+  /// CPF (11 dígitos); chave da carga do DTWH
+  cpf           String?  @unique(map: "funcionario_loja_cpf_uk")
+  /// NOVOS, USADOS, FROTA, REPASSE (DTWH)
+  departamento  String?
+  telefone      String?
+  observacao    String?
+  ativo         Boolean  @default(true)
+  criado_em     DateTime @default(now()) @db.Timestamptz(6)
+  atualizado_em DateTime @default(now()) @db.Timestamptz(6)
+  loja          loja?    @relation(fields: [loja_id], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "funcionario_loja_loja_fk")
+
+  vendas venda_veiculo[]
+
+  @@index([loja_id], map: "funcionario_loja_loja_ix")
+  @@schema("app")
+}
+
+/// Produtor de loja (usuário, 10/11/2026): quem produz seguro pelas lojas (Teleport).
+/// Cadastro separado dos vendedores do DTWH; é o produtor da cotação e da apólice.
+model produtor_loja {
+  id                    Int                   @id @default(autoincrement())
+  nome                  String
+  cpf                   String?               @unique(map: "produtor_loja_cpf_uk")
+  loja_id               Int?
+  email                 String?               @unique(map: "produtor_loja_email_uk") @db.Citext
+  telefone              String?
+  observacao            String?
+  ativo                 Boolean               @default(true)
+  criado_em             DateTime              @default(now()) @db.Timestamptz(6)
+  atualizado_em         DateTime              @default(now()) @db.Timestamptz(6)
+  loja                  loja?                 @relation(fields: [loja_id], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "produtor_loja_loja_fk")
+  apolice               apolice[]
+  cotacao_produtor      cotacao_produtor[]
+  importacoes_pendentes importacao_pendente[]
+
+  @@index([loja_id], map: "produtor_loja_loja_ix")
+  @@schema("app")
+}
+
+/// Marca/rede das lojas (BANDEIRA_BI do DTWH: VW, BYD, HONDA...).
+model bandeira {
+  id            Int      @id @default(autoincrement())
+  nome          String   @unique(map: "bandeira_nome_uk") @db.Citext
+  ativo         Boolean  @default(true)
+  criado_em     DateTime @default(now()) @db.Timestamptz(6)
+  atualizado_em DateTime @default(now()) @db.Timestamptz(6)
+  lojas         loja[]
+
+  @@schema("app")
+}
+
+/// Concessionária/loja. Chave = código do BI ("1.1"). Carga: backend/scripts/importar-lojas-dtwh.ts.
+model loja {
+  id              Int                @id @default(autoincrement())
+  codigo          String             @unique(map: "loja_codigo_uk") @db.VarChar(20)
+  nome            String             @unique(map: "loja_nome_uk") @db.Citext
+  bandeira_id     Int
+  /// EMPRESA/REVENDA do DMS: informativos, não únicos
+  empresa         Int?
+  revenda         Int?
+  cnpj            String?            @unique(map: "loja_cnpj_uk")
+  municipio_id    Int?
+  ativo           Boolean            @default(true)
+  criado_em       DateTime           @default(now()) @db.Timestamptz(6)
+  atualizado_em   DateTime           @default(now()) @db.Timestamptz(6)
+  bandeira        bandeira           @relation(fields: [bandeira_id], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "loja_bandeira_fk")
+  municipio       municipio?         @relation(fields: [municipio_id], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "loja_municipio_fk")
+  funcionarios    funcionario_loja[]
+  produtores      produtor_loja[]
+  clientes_origem pessoa[]
+  apolices        apolice[]
+  cotacoes        cotacao[]
+
+  vendas_veiculo        venda_veiculo[]
+  importacoes_pendentes importacao_pendente[]
+
+  @@index([bandeira_id], map: "loja_bandeira_ix")
+  @@index([municipio_id], map: "loja_municipio_ix")
+  @@schema("app")
+}
+
+/// Seguradora. CNPJ validado pela mesma função de pessoa (app.cpf_cnpj_valido).
+model seguradora {
+  id                 Int                  @id @default(autoincrement())
+  nome               String               @unique(map: "seguradora_nome_uk") @db.Citext
+  /// Opcional: as importadas do sistema antigo vieram sem CNPJ.
+  cnpj               String?              @unique(map: "seguradora_cnpj_uk")
+  codigo_susep       String?              @unique(map: "seguradora_codigo_susep_uk")
+  ativo              Boolean              @default(true)
+  integracao_id      Int?
+  /// A comissão desta seguradora vem no extrato de outra (grupo Porto: Azul, Itaú, Porto Vida, Mitsui → Porto Seguro; migration 73)
+  comissao_por_id    Int?
+  comissao_por       seguradora?          @relation("comissao_por", fields: [comissao_por_id], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "seguradora_comissao_por_fk")
+  comissao_do_grupo  seguradora[]         @relation("comissao_por")
+  criado_em          DateTime             @default(now()) @db.Timestamptz(6)
+  atualizado_em      DateTime             @default(now()) @db.Timestamptz(6)
+  integracao         integracao?          @relation(fields: [integracao_id], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "seguradora_integracao_fk")
+  apolice            apolice[]
+  cotacao_seguradora cotacao_seguradora[]
+  seguradora_ramo    seguradora_ramo[]
+  importacao_sistema importacao_sistema?
+  comissao_arquivo   comissao_arquivo[]
+  calculos           cotacao_calculo[]
+
+  @@index([integracao_id], map: "seguradora_integracao_ix")
+  @@schema("app")
+}
+
+/// Cada seguradora consultada numa cotação (uma cotação compara várias).
+model cotacao_seguradora {
+  id                      Int                @id @default(autoincrement())
+  cotacao_id              Int
+  seguradora_id           Int
+  /// Prêmio TOTAL (com IOF): as 3 melhores saem do menor
+  premio                  Decimal?           @db.Decimal(14, 2)
+  /// Prêmio líquido (sem IOF): base da comissão
+  premio_liquido          Decimal?           @db.Decimal(14, 2)
+  /// Comissão % da corretora escolhida no cálculo da seguradora (muda o prêmio)
+  comissao_percentual     Decimal?           @db.Decimal(5, 2)
+  /// Franquia (ramos com veículo)
+  franquia                Decimal?           @db.Decimal(14, 2)
+  /// Importância segurada / LMI (ramos sem veículo)
+  importancia_segurada    Decimal?           @db.Decimal(14, 2)
+  /// Parcelas do prêmio (à vista = 1): faixa do repasse ao produtor (migration 74)
+  parcelas                Int?               @db.SmallInt
+  forma_recebimento_id    Int?
+  /// % da comissão do negócio que vai para o co-corretor; corretora = comissao_percentual − esta
+  comissao_cocorretor     Decimal?           @db.Decimal(5, 2)
+  /// Agenciamento % (Vida, Saúde, Pet)
+  agenciamento_percentual Decimal?           @db.Decimal(6, 2)
+  status                  String             @default("Pendente")
+  observacao              String?
+  criado_em               DateTime           @default(now()) @db.Timestamptz(6)
+  atualizado_em           DateTime           @default(now()) @db.Timestamptz(6)
+  cotacao                 cotacao            @relation(fields: [cotacao_id], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "cotacao_seguradora_cotacao_fk")
+  seguradora              seguradora         @relation(fields: [seguradora_id], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "cotacao_seguradora_seguradora_fk")
+  forma_recebimento       forma_recebimento? @relation(fields: [forma_recebimento_id], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "cotacao_seguradora_forma_recebimento_fk")
+  apolice                 apolice[]
+
+  @@unique([cotacao_id, seguradora_id], map: "cotacao_seguradora_uk")
+  @@index([seguradora_id], map: "cotacao_seguradora_seguradora_ix")
+  @@index([forma_recebimento_id], map: "cotacao_seguradora_forma_recebimento_ix")
+  @@schema("app")
+}
+
+/// Estado (UF). Cadastro manual em Configurações › Endereços.
+model estado {
+  id            Int         @id @default(autoincrement())
+  sigla         String      @unique(map: "estado_sigla_uk") @db.Char(2)
+  nome          String      @unique(map: "estado_nome_uk") @db.Citext
+  /// Obrigatório (usuário, 06/11/2026: com ou sem consulta por API).
+  codigo_ibge   Int         @unique(map: "estado_codigo_ibge_uk") @db.SmallInt
+  ativo         Boolean     @default(true)
+  criado_em     DateTime    @default(now()) @db.Timestamptz(6)
+  atualizado_em DateTime    @default(now()) @db.Timestamptz(6)
+  municipios    municipio[]
+
+  @@schema("app")
+}
+
+/// Município (= cidade). Código IBGE SEMPRE obrigatório (usuário, 06/11/2026), com ou sem consulta por API.
+model municipio {
+  id            Int          @id @default(autoincrement())
+  estado_id     Int
+  nome          String       @db.Citext
+  codigo_ibge   Int          @unique(map: "municipio_codigo_ibge_uk")
+  ativo         Boolean      @default(true)
+  criado_em     DateTime     @default(now()) @db.Timestamptz(6)
+  atualizado_em DateTime     @default(now()) @db.Timestamptz(6)
+  estado        estado       @relation(fields: [estado_id], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "municipio_estado_fk")
+  cep_cache     cep_cache[]
+  logradouros   logradouro[]
+  lojas         loja[]
+
+  @@unique([estado_id, nome], map: "municipio_estado_nome_uk")
+  @@schema("app")
+}
+
+/// Logradouro (rua, avenida...). Cadastro manual em Configurações › Endereços.
+model logradouro {
+  id              Int               @id @default(autoincrement())
+  municipio_id    Int
+  tipo            String
+  nome            String            @db.Citext
+  bairro          String?           @db.Citext
+  cep             String?           @db.Char(8)
+  ativo           Boolean           @default(true)
+  criado_em       DateTime          @default(now()) @db.Timestamptz(6)
+  atualizado_em   DateTime          @default(now()) @db.Timestamptz(6)
+  municipio       municipio         @relation(fields: [municipio_id], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "logradouro_municipio_fk")
+  pessoa_endereco pessoa_endereco[]
+
+  @@unique([municipio_id, tipo, nome, bairro], map: "logradouro_uk")
+  @@index([cep], map: "logradouro_cep_ix")
+  @@schema("app")
+}
+
+/// Variáveis de controle do sistema (Configurações › Sistema). Definidas pelas migrations; a tela só muda o valor.
+/// Ex.: cep_api_habilitada = consulta de CEP/IBGE por API ligada ou não.
+model variavel_controle {
+  id            Int      @id @default(autoincrement())
+  chave         String   @unique(map: "variavel_controle_chave_uk") @db.Citext
+  nome          String
+  descricao     String?
+  tipo          String   @default("booleano")
+  valor         String
+  criado_em     DateTime @default(now()) @db.Timestamptz(6)
+  atualizado_em DateTime @default(now()) @db.Timestamptz(6)
+
+  @@schema("app")
+}
+
+/// Ramo de seguro (Auto, Vida, Residencial...). Configurações › Seguradoras › Ramos.
+model ramo {
+  id              Int               @id @default(autoincrement())
+  nome            String            @unique(map: "ramo_nome_uk") @db.Citext
+  codigo          String?           @unique(map: "ramo_codigo_uk")
+  descricao       String?
+  ativo           Boolean           @default(true)
+  /// false = fora das contagens de produção (ex.: cartões C6, Porto)
+  conta_producao  Boolean           @default(true)
+  /// true = a cotação deste ramo pede dados do veículo e perfil (Auto)
+  dados_veiculo   Boolean           @default(false)
+  criado_em       DateTime          @default(now()) @db.Timestamptz(6)
+  atualizado_em   DateTime          @default(now()) @db.Timestamptz(6)
+  cotacao         cotacao[]
+  pessoa_ramo     pessoa_ramo[]
+  seguradora_ramo seguradora_ramo[]
+  apolice         apolice[]
+
+  comissoes_recebidas   comissao_recebida[]
+  comissoes_pendentes   comissao_pendente[]
+  importacoes_pendentes importacao_pendente[]
+
+  @@schema("app")
+}
+
+/// Funcionários da corretora (cadastro, sem login). O acesso ao sistema é o User;
+/// usuario_id liga os dois quando o funcionário também tem login.
+model funcionario {
+  id                    Int                   @id @default(autoincrement())
+  nome                  String
+  /// Função na corretora (Corretora, Renovação, Sinistros, Coordenadora...)
+  cargo                 String?
+  setor_id              Int?
+  email                 String?               @unique(map: "funcionario_email_uk") @db.Citext
+  data_nascimento       DateTime?             @db.Date
+  usuario_id            String?               @unique(map: "funcionario_usuario_uk")
+  observacao            String?
+  ativo                 Boolean               @default(true)
+  criado_em             DateTime              @default(now()) @db.Timestamptz(6)
+  atualizado_em         DateTime              @default(now()) @db.Timestamptz(6)
+  setor                 setor?                @relation(fields: [setor_id], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "funcionario_setor_fk")
+  usuario               User?                 @relation(fields: [usuario_id], references: [id], onDelete: SetNull, onUpdate: NoAction, map: "funcionario_usuario_fk")
+  /// Apólices fechadas por este funcionário.
+  apolice               apolice[]
+  cotacao_produtor      cotacao_produtor[]
+  importacoes_pendentes importacao_pendente[]
+
+  @@index([setor_id], map: "funcionario_setor_ix")
+  @@schema("app")
+}
+
+/// Formas de recebimento da comissão (como no Quiver; migration 74). Cadastro em Configurações › Seguradoras.
+model forma_recebimento {
+  id                 Int                  @id @default(autoincrement())
+  nome               String               @unique(map: "forma_recebimento_nome_uk") @db.Citext
+  descricao          String?
+  ativo              Boolean              @default(true)
+  criado_em          DateTime             @default(now()) @db.Timestamptz(6)
+  atualizado_em      DateTime             @default(now()) @db.Timestamptz(6)
+  seguradora_ramo    seguradora_ramo[]
+  cotacao_seguradora cotacao_seguradora[]
+
+  @@schema("app")
+}
+
+/// Ramos que a seguradora opera (habilitados para cotação) e a comissão padrão/fixa de cada ramo (migration 74).
+model seguradora_ramo {
+  id                   Int                @id @default(autoincrement())
+  seguradora_id        Int
+  ramo_id              Int
+  /// Comissão % que a cotação deste ramo já traz
+  comissao_padrao      Decimal?           @db.Decimal(5, 2)
+  /// Fixa: a cotação usa sempre a comissão padrão
+  comissao_fixa        Boolean            @default(false)
+  /// Agenciamento % padrão (Vida, Saúde, Pet; pode passar de 100%)
+  agenciamento_padrao  Decimal?           @db.Decimal(6, 2)
+  agenciamento_fixo    Boolean            @default(false)
+  forma_recebimento_id Int?
+  criado_em            DateTime           @default(now()) @db.Timestamptz(6)
+  seguradora           seguradora         @relation(fields: [seguradora_id], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "seguradora_ramo_seguradora_fk")
+  ramo                 ramo               @relation(fields: [ramo_id], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "seguradora_ramo_ramo_fk")
+  forma_recebimento    forma_recebimento? @relation(fields: [forma_recebimento_id], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "seguradora_ramo_forma_recebimento_fk")
+
+  @@unique([seguradora_id, ramo_id], map: "seguradora_ramo_uk")
+  @@index([ramo_id], map: "seguradora_ramo_ramo_ix")
+  @@index([forma_recebimento_id], map: "seguradora_ramo_forma_recebimento_ix")
+  @@schema("app")
+}
+
+/// Ramos de interesse do cliente (aba Ramos do cadastro).
+model pessoa_ramo {
+  id        Int      @id @default(autoincrement())
+  pessoa_id Int
+  ramo_id   Int
+  criado_em DateTime @default(now()) @db.Timestamptz(6)
+  pessoa    pessoa   @relation(fields: [pessoa_id], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "pessoa_ramo_pessoa_fk")
+  ramo      ramo     @relation(fields: [ramo_id], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "pessoa_ramo_ramo_fk")
+
+  @@unique([pessoa_id, ramo_id], map: "pessoa_ramo_uk")
+  @@index([ramo_id], map: "pessoa_ramo_ramo_ix")
+  @@schema("app")
+}
+
+/// Tipo de seguro / negócio (Novo, Renovação...). exige_apolice_anterior = é renovação.
+model tipo_seguro {
+  id                     Int                   @id @default(autoincrement())
+  nome                   String                @unique(map: "tipo_seguro_nome_uk") @db.Citext
+  descricao              String?
+  exige_apolice_anterior Boolean               @default(false)
+  ativo                  Boolean               @default(true)
+  criado_em              DateTime              @default(now()) @db.Timestamptz(6)
+  atualizado_em          DateTime              @default(now()) @db.Timestamptz(6)
+  apolices               apolice[]
+  cotacao                cotacao[]
+  importacoes_pendentes  importacao_pendente[]
+
+  @@schema("app")
+}
+
+/// Status de cliente. Automático: cada status ligado a uma `regra` vale para quem cumpre a regra
+/// (apolice_vigente / apolice_encerrada / sem_apolice). Status sem regra = manual (uso futuro).
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model cotacao {
+  id                  Int                  @id @default(autoincrement())
+  pessoa_id           Int
+  data                DateTime             @default(dbgenerated("CURRENT_DATE")) @db.Date
+  status              String               @default("Em andamento")
+  ramo_id             Int
+  tipo_seguro_id      Int
+  observacao          String?
+  /// Usuário responsável (corretor) — a cotação é do usuário, não o cliente.
+  usuario_id          String
+  /// Apólice que esta cotação renova (quadro: coluna "A renovar")
+  apolice_renovada_id Int?
+  criado_em           DateTime             @default(now()) @db.Timestamptz(6)
+  atualizado_em       DateTime             @default(now()) @db.Timestamptz(6)
+  /// Canal de venda e o local que ele pede: loja ou PA da Credi (a apólice herda)
+  canal_venda_id      Int?
+  loja_id             Int?
+  pa_credi_id         Int?
+  apolice             apolice[]            @relation("apolice_da_cotacao")
+  pessoa              pessoa               @relation(fields: [pessoa_id], references: [id], onUpdate: NoAction, map: "cotacao_pessoa_fk")
+  usuario             User                 @relation(fields: [usuario_id], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "cotacao_usuario_fk")
+  seguradoras         cotacao_seguradora[]
+  ramo                ramo                 @relation(fields: [ramo_id], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "cotacao_ramo_fk")
+  tipo_seguro         tipo_seguro          @relation(fields: [tipo_seguro_id], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "cotacao_tipo_seguro_fk")
+  auto                cotacao_auto?
+  produtores          cotacao_produtor[]
+  calculos            cotacao_calculo[]
+  apolice_renovada    apolice?             @relation("cotacao_renova_apolice", fields: [apolice_renovada_id], references: [id], onDelete: SetNull, onUpdate: NoAction, map: "cotacao_apolice_renovada_fk")
+
+  canal_venda canal_venda? @relation(fields: [canal_venda_id], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "cotacao_canal_venda_fk")
+  loja        loja?        @relation(fields: [loja_id], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "cotacao_loja_fk")
+  pa_credi    pa_credi?    @relation(fields: [pa_credi_id], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "cotacao_pa_credi_fk")
+
+  @@unique([id, pessoa_id], map: "cotacao_id_pessoa_uk")
+  @@index([ramo_id], map: "cotacao_ramo_ix")
+  @@index([tipo_seguro_id], map: "cotacao_tipo_seguro_ix")
+  @@index([pessoa_id], map: "cotacao_pessoa_ix")
+  @@index([usuario_id], map: "cotacao_usuario_ix")
+  @@index([apolice_renovada_id], map: "cotacao_apolice_renovada_ix")
+  @@index([canal_venda_id], map: "cotacao_canal_venda_ix")
+  @@index([loja_id], map: "cotacao_loja_ix")
+  @@index([pa_credi_id], map: "cotacao_pa_credi_ix")
+  @@schema("app")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+/// Situação do cliente. `regra` é do sistema (não aparece na tela).
+model status_cliente {
+  id            Int      @id @default(autoincrement())
+  nome          String   @unique(map: "status_cliente_nome_uk") @db.Citext
+  descricao     String?
+  /// apolice_vigente | apolice_encerrada | sem_apolice; NULL = manual. Definida pelo sistema, oculta na tela.
+  regra         String?  @unique(map: "status_cliente_regra_uk")
+  ativo         Boolean  @default(true)
+  criado_em     DateTime @default(now()) @db.Timestamptz(6)
+  atualizado_em DateTime @default(now()) @db.Timestamptz(6)
+
+  @@schema("app")
+}
+
+/// Grupo de ORIGEM do cliente (na tela: "Grupo de origem"): Escritório (padrão), Loja, Credi, Diretoria 1, Diretoria 2, VIP
+model grupo_cliente {
+  id            Int      @id @default(autoincrement())
+  nome          String   @unique(map: "grupo_cliente_nome_uk") @db.Citext
+  descricao     String?
+  /// O grupo que pessoas novas recebem quando nenhum é informado (só um pode ser padrão).
+  padrao        Boolean  @default(false)
+  ativo         Boolean  @default(true)
+  criado_em     DateTime @default(now()) @db.Timestamptz(6)
+  atualizado_em DateTime @default(now()) @db.Timestamptz(6)
+  pessoa        pessoa[]
+
+  @@unique([padrao], map: "grupo_cliente_padrao_uk", where: raw("padrao"))
+  @@schema("app")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model grupo_producao {
+  id                    Int                   @id @default(autoincrement())
+  nome                  String                @unique(map: "grupo_producao_nome_uk") @db.Citext
+  ativo                 Boolean               @default(true)
+  criado_em             DateTime              @default(now()) @db.Timestamptz(6)
+  atualizado_em         DateTime              @default(now()) @db.Timestamptz(6)
+  observacao            String?
+  /// Código fixo usado pela regra (só nos 4 grupos de produção): ESCRITORIO, TELEPORT_LOJA, TELEPORT_ESCRITORIO, CREDI
+  codigo                String?               @unique(map: "grupo_producao_codigo_uk") @db.VarChar(30)
+  /// Aparece como origem do cliente
+  uso_origem            Boolean               @default(true)
+  /// É grupo de produção da apólice (os 4 da regra sempre; os outros pelo canal)
+  uso_producao          Boolean               @default(false)
+  /// Como origem, pede: "loja" (de qual loja veio, ex.: Teleport) ou "pa" (de qual PA da Credi)
+  origem_detalhe        String?               @db.VarChar(10)
+  /// Não abre cotação no cadastro: o cliente vira pendência de importação (Teleport, Porto Atendimento) — 13/11/2026
+  sem_cotacao           Boolean               @default(false)
+  /// Grupo da APÓLICE: calculado (app.fn_grupo_producao), não digitado.
+  apolice               apolice[]
+  /// A mesma lista é a ORIGEM do cliente (de onde veio).
+  clientes_origem       pessoa[]
+  canais                canal_venda[]         @relation("canal_grupo")
+  importacoes_pendentes importacao_pendente[]
+
+  @@schema("app")
+}
+
+/// Telefones do cliente; um pode ser o principal.
+model pessoa_telefone {
+  id            Int      @id @default(autoincrement())
+  pessoa_id     Int
+  /// celular, fixo, comercial
+  tipo          String
+  /// Só dígitos: DDD + número (10 ou 11)
+  numero        String
+  whatsapp      Boolean  @default(false)
+  principal     Boolean  @default(false)
+  criado_em     DateTime @default(now()) @db.Timestamptz(6)
+  atualizado_em DateTime @default(now()) @db.Timestamptz(6)
+  pessoa        pessoa   @relation(fields: [pessoa_id], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "pessoa_telefone_pessoa_fk")
+
+  @@unique([pessoa_id, numero], map: "pessoa_telefone_uk")
+  @@unique([pessoa_id], map: "pessoa_telefone_principal_uk", where: raw("principal"))
+  @@schema("app")
+}
+
+/// E-mails do cliente; um pode ser o principal.
+model pessoa_email {
+  id            Int      @id @default(autoincrement())
+  pessoa_id     Int
+  email         String   @db.Citext
+  principal     Boolean  @default(false)
+  criado_em     DateTime @default(now()) @db.Timestamptz(6)
+  atualizado_em DateTime @default(now()) @db.Timestamptz(6)
+  pessoa        pessoa   @relation(fields: [pessoa_id], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "pessoa_email_pessoa_fk")
+
+  @@unique([pessoa_id, email], map: "pessoa_email_uk")
+  @@unique([pessoa_id], map: "pessoa_email_principal_uk", where: raw("principal"))
+  @@schema("app")
+}
+
+/// Endereço do cliente: logradouro da base (com município/estado) + número e complemento.
+model pessoa_endereco {
+  id            Int        @id @default(autoincrement())
+  pessoa_id     Int
+  logradouro_id Int
+  /// CEP informado (um CEP geral de cidade vale para várias ruas)
+  cep           String?    @db.Char(8)
+  numero        String?
+  complemento   String?
+  principal     Boolean    @default(true)
+  criado_em     DateTime   @default(now()) @db.Timestamptz(6)
+  atualizado_em DateTime   @default(now()) @db.Timestamptz(6)
+  pessoa        pessoa     @relation(fields: [pessoa_id], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "pessoa_endereco_pessoa_fk")
+  logradouro    logradouro @relation(fields: [logradouro_id], references: [id], onUpdate: NoAction, map: "pessoa_endereco_logradouro_fk")
+
+  @@unique([pessoa_id], map: "pessoa_endereco_principal_uk", where: raw("principal"))
+  @@index([logradouro_id], map: "pessoa_endereco_logradouro_ix")
+  @@schema("app")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model pessoa {
+  id                       Int                        @id @default(autoincrement())
+  nome                     String
+  criado_em                DateTime                   @default(now()) @db.Timestamptz(6)
+  atualizado_em            DateTime                   @default(now()) @db.Timestamptz(6)
+  /// Grupo de ORIGEM do cliente (Escritório, Loja, Credi, Diretoria 1, Diretoria 2) — 11/11/2026
+  grupo_cliente_id         Int                        @default(dbgenerated("app.grupo_cliente_padrao()"))
+  /// Cliente ESPECIAL (11/11/2026): uma vez marcado não desmarca (trigger trg_especial); motivo, quando e quem
+  especial                 Boolean                    @default(false)
+  especial_motivo          String?
+  especial_em              DateTime?                  @db.Timestamptz(6)
+  especial_usuario_id      String?
+  especial_usuario         User?                      @relation("pessoa_especial", fields: [especial_usuario_id], references: [id], onUpdate: NoAction, map: "pessoa_especial_usuario_id_fkey")
+  /// SEM USO desde 11/11/2026 (substituída pelo grupo de origem); loja/PA ficam na apólice
+  origem_id                Int?
+  /// Detalhe da origem: loja de onde veio (ex.: Teleport) ou PA da Credi
+  origem_loja_id           Int?
+  origem_pa_credi_id       Int?
+  tipo_pessoa              String
+  cpf_cnpj                 String                     @unique(map: "pessoa_cpf_cnpj_uk")
+  observacao               String?
+  /// Pessoa física
+  data_nascimento          DateTime?                  @db.Date
+  /// M ou F
+  sexo                     String?                    @db.Char(1)
+  /// solteiro, casado, uniao_estavel, divorciado, separado, viuvo
+  estado_civil             String?
+  rg                       String?
+  profissao                String?
+  /// Pessoa jurídica (nome = razão social)
+  nome_fantasia            String?
+  /// Número ou "ISENTO"
+  inscricao_estadual       String?
+  responsavel              String?
+  pessoa_telefone          pessoa_telefone[]
+  pessoa_email             pessoa_email[]
+  pessoa_endereco          pessoa_endereco[]
+  pessoa_ramo              pessoa_ramo[]
+  apolice                  apolice[]
+  cotacao                  cotacao[]
+  grupo_cliente            grupo_cliente              @relation(fields: [grupo_cliente_id], references: [id], onUpdate: NoAction, map: "pessoa_grupo_cliente_fk")
+  origem                   grupo_producao?            @relation(fields: [origem_id], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "pessoa_origem_fk")
+  origem_loja              loja?                      @relation(fields: [origem_loja_id], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "pessoa_origem_loja_fk")
+  origem_pa_credi          pa_credi?                  @relation(fields: [origem_pa_credi_id], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "pessoa_origem_pa_credi_fk")
+  pessoa_ocorrencia        pessoa_ocorrencia[]
+  pessoa_ocorrencia_evento pessoa_ocorrencia_evento[]
+  consulta_documento       consulta_documento[]
+  importacoes_pendentes    importacao_pendente[]
+  pendencias_documento     pendencia_documento[]
+  atendimento              atendimento[]
+
+  @@index([grupo_cliente_id], map: "pessoa_grupo_cliente_ix")
+  @@index([origem_id], map: "pessoa_origem_ix")
+  @@index([origem_loja_id], map: "pessoa_origem_loja_ix")
+  @@index([origem_pa_credi_id], map: "pessoa_origem_pa_credi_ix")
+  @@index([especial_usuario_id], map: "pessoa_especial_usuario_ix")
+  @@schema("app")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+/// Atendimentos do cliente: cada contato registrado na ficha (aba Atendimento). Usuário, 11/11/2026.
+model atendimento {
+  id            Int                     @id @default(autoincrement())
+  pessoa_id     Int
+  data_hora     DateTime                @default(now()) @db.Timestamptz(6)
+  /// telefone, whatsapp, email, presencial, outro
+  canal         String
+  assunto       String
+  descricao     String?
+  /// Quem atendeu/registrou
+  usuario_id    String
+  criado_em     DateTime                @default(now()) @db.Timestamptz(6)
+  atualizado_em DateTime                @default(now()) @db.Timestamptz(6)
+  /// Produto ativo do cliente ao abrir (obrigatório nos novos; conferido no backend)
+  apolice_id    Int?
+  /// aberto, em_andamento, concluido, cancelado
+  status        String                  @default("aberto")
+  /// Protocolo do atendimento na seguradora
+  protocolo     String?
+  encerrado_em  DateTime?               @db.Timestamptz(6)
+  encerrado_por String?
+  /// Assunto cadastrado (Configurações › Atendimento › Assuntos); `assunto` guarda o nome na abertura
+  assunto_id    Int
+  assunto_ref   assunto_atendimento     @relation(fields: [assunto_id], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "atendimento_assunto_fk")
+  pessoa        pessoa                  @relation(fields: [pessoa_id], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "atendimento_pessoa_fk")
+  usuario       User                    @relation("atendimento_usuario", fields: [usuario_id], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "atendimento_usuario_fk")
+  apolice       apolice?                @relation(fields: [apolice_id, pessoa_id], references: [id, pessoa_id], onDelete: NoAction, onUpdate: NoAction, map: "atendimento_apolice_fk")
+  encerrador    User?                   @relation("atendimento_encerrado_por", fields: [encerrado_por], references: [id], onDelete: SetNull, onUpdate: NoAction, map: "atendimento_encerrado_por_fk")
+  andamentos    atendimento_andamento[]
+  /// Sinistro do atendimento (no máximo um)
+  sinistro      sinistro?
+
+  @@index([pessoa_id, data_hora(sort: Desc)], map: "atendimento_pessoa_ix")
+  @@index([usuario_id], map: "atendimento_usuario_ix")
+  @@index([apolice_id], map: "atendimento_apolice_ix")
+  @@index([status, data_hora(sort: Desc)], map: "atendimento_status_ix")
+  @@index([assunto_id], map: "atendimento_assunto_ix")
+  @@schema("app")
+}
+
+/// Assuntos de atendimento (Configurações › Atendimento › Assuntos; usuário, 13/11/2026).
+model assunto_atendimento {
+  id            Int           @id @default(autoincrement())
+  nome          String        @unique(map: "assunto_atendimento_nome_uk") @db.Citext
+  descricao     String?
+  /// Ao escolher, a tela já marca "Abrir sinistro neste atendimento"
+  abre_sinistro Boolean       @default(false)
+  ativo         Boolean       @default(true)
+  criado_em     DateTime      @default(now()) @db.Timestamptz(6)
+  atualizado_em DateTime      @default(now()) @db.Timestamptz(6)
+  atendimentos  atendimento[]
+
+  @@schema("app")
+}
+
+/// Tipos de sinistro (Configurações › Atendimento › Tipos de sinistro; usuário, 13/11/2026).
+model tipo_sinistro {
+  id            Int        @id @default(autoincrement())
+  nome          String     @unique(map: "tipo_sinistro_nome_uk") @db.Citext
+  descricao     String?
+  ativo         Boolean    @default(true)
+  criado_em     DateTime   @default(now()) @db.Timestamptz(6)
+  atualizado_em DateTime   @default(now()) @db.Timestamptz(6)
+  sinistros     sinistro[]
+
+  @@schema("app")
+}
+
+/// Histórico do atendimento: anotação e/ou mudança de status (status = novo status). Imutável.
+model atendimento_andamento {
+  id             Int         @id @default(autoincrement())
+  atendimento_id Int
+  data_hora      DateTime    @default(now()) @db.Timestamptz(6)
+  usuario_id     String
+  texto          String?
+  status         String?
+  atendimento    atendimento @relation(fields: [atendimento_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  usuario        User        @relation(fields: [usuario_id], references: [id], onDelete: Restrict, onUpdate: NoAction)
+
+  @@index([atendimento_id, data_hora], map: "atendimento_andamento_atendimento_ix")
+  @@schema("app")
+}
+
+/// Sinistro do atendimento (usuário, 13/11/2026: "o sinistro está para o atendimento"): aberto junto com o
+/// atendimento ou de dentro dele; no máximo um por atendimento.
+model sinistro {
+  id                Int           @id @default(autoincrement())
+  atendimento_id    Int           @unique(map: "sinistro_atendimento_uk")
+  data_ocorrencia   DateTime      @db.Date
+  local_ocorrencia  String?
+  descricao         String?
+  /// Nº do sinistro na seguradora
+  numero            String?
+  /// Envio direto à seguradora (futuro); NULL = não enviado
+  integracao_status String?
+  integracao_em     DateTime?     @db.Timestamptz(6)
+  /// Quem abriu o sinistro
+  usuario_id        String
+  criado_em         DateTime      @default(now()) @db.Timestamptz(6)
+  atualizado_em     DateTime      @default(now()) @db.Timestamptz(6)
+  /// Tipo do sinistro (Configurações › Atendimento › Tipos de sinistro)
+  tipo_sinistro_id  Int
+  tipo              tipo_sinistro @relation(fields: [tipo_sinistro_id], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "sinistro_tipo_fk")
+  atendimento       atendimento   @relation(fields: [atendimento_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  usuario           User          @relation(fields: [usuario_id], references: [id], onDelete: Restrict, onUpdate: NoAction)
+
+  @@index([tipo_sinistro_id], map: "sinistro_tipo_ix")
+  @@schema("app")
+}
+
+/// Vendas de veículos das lojas (cópia do DTWH, uma linha por nota; devolução = sinal -1). Carga: npm run importar:vendas. Usuário, 11/11/2026.
+model venda_veiculo {
+  id                   Int               @id @default(autoincrement())
+  id_origem            String            @unique(map: "venda_veiculo_origem_uk") @db.Uuid
+  data                 DateTime          @db.Date
+  loja_id              Int?
+  /// "1.1 LOJA MATRIZ" como veio do DTWH
+  loja_origem          String
+  funcionario_loja_id  Int?
+  vendedor_nome        String?
+  vendedor_cpf         String?           @db.VarChar(11)
+  cliente_nome         String?
+  /// CPF (11) ou CNPJ (14), só dígitos: casa com pessoa.cpf_cnpj
+  cliente_documento    String?
+  tipo_pessoa          String?           @db.Char(1)
+  /// VN = novo, VU = usado, VD = venda direta (frotista)
+  tipo_venda           String            @db.VarChar(2)
+  /// 1 = venda, -1 = devolução
+  sinal                Int               @db.SmallInt
+  transacao            String?
+  departamento_veiculo String?
+  nota_fiscal          String?
+  chassi               String?
+  placa                String?
+  marca                String?
+  modelo               String?
+  ano_modelo           Int?              @db.SmallInt
+  valor_venda          Decimal?          @db.Decimal(14, 2)
+  importado_em         DateTime          @default(now()) @db.Timestamptz(6)
+  loja                 loja?             @relation(fields: [loja_id], references: [id], onUpdate: NoAction, map: "venda_veiculo_loja_fk")
+  vendedor             funcionario_loja? @relation(fields: [funcionario_loja_id], references: [id], onUpdate: NoAction, map: "venda_veiculo_vendedor_fk")
+
+  @@index([data], map: "venda_veiculo_data_ix")
+  @@index([loja_id], map: "venda_veiculo_loja_ix")
+  @@index([funcionario_loja_id], map: "venda_veiculo_vendedor_ix")
+  @@index([cliente_documento], map: "venda_veiculo_cliente_ix")
+  @@schema("app")
+}
+
+/// Comissões RECEBIDAS (cópia do relatório RptComissaoReceb do Quiver; uma linha por parcela recebida).
+/// Sem auditoria; a carga (npm run importar:comissoes-recebidas) substitui o período do arquivo.
+model comissao_recebida {
+  id                Int       @id @default(autoincrement())
+  data_recebimento  DateTime  @db.Date
+  data_vencimento   DateTime? @db.Date
+  data_recibo       DateTime? @db.Date
+  seguradora        String
+  cliente           String?
+  /// CPF (11) ou CNPJ (14), só dígitos
+  cliente_documento String?
+  apolice           String?
+  endosso           String?
+  /// Proposta do Quiver (casa com a coluna "Proposta" do RptAnaliseProducao)
+  proposta          String?
+  produto           String?
+  ramo              String?
+  parcela           String?
+  /// Comissão, Outros, Incentivo, Agenciamento
+  tipo_parcela      String?
+  /// APÓLICE, ENDOSSO ..., FATURA
+  tipo_documento    String?
+  recibo            String?
+  premio            Decimal?  @db.Decimal(14, 2)
+  percentual        Decimal?  @db.Decimal(9, 4)
+  valor             Decimal   @db.Decimal(14, 2)
+  /// Valor como veio do Quiver quando foi CORRIGIDO no sistema (senão NULL); correcao diz como.
+  valor_quiver      Decimal?  @db.Decimal(14, 2)
+  /// Como o valor foi corrigido ("prêmio × %", "vírgula (÷100)"); NULL = valor do Quiver.
+  correcao          String?
+  /// baixa = parcela baixada (RptComissaoReceb); ocorrencia = crédito recebido que o Quiver não baixou (RptRecComOcorrenciasDet)
+  origem            String    @default("baixa")
+  /// Ocorrência do Quiver (ex.: DOCUMENTO NÃO ENCONTRADO) quando origem = ocorrencia
+  ocorrencia        String?
+  /// Ramo do cadastro (mesmo de-para da produção a partir do NomeRamo/produto do Quiver); NULL = ramo que não existe na produção (ex.: Prestamista)
+  ramo_id           Int?
+  ramo_cadastro     ramo?     @relation(fields: [ramo_id], references: [id], onDelete: SetNull, onUpdate: NoAction, map: "comissao_recebida_ramo_fk")
+  importado_em      DateTime  @default(now()) @db.Timestamptz(6)
+  /// Arquivo do extrato da seguradora (origem = extrato)
+  arquivo_id        Int?
+  arquivo           comissao_arquivo? @relation(fields: [arquivo_id], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "comissao_recebida_arquivo_fk")
+  /// Comissão líquida (após IRRF/ISS) quando o extrato da seguradora informa
+  valor_liquido     Decimal?  @db.Decimal(14, 2)
+
+  @@index([arquivo_id], map: "comissao_recebida_arquivo_ix")
+  @@index([data_recebimento], map: "comissao_recebida_data_ix")
+  @@index([proposta], map: "comissao_recebida_proposta_ix")
+  @@index([ramo_id], map: "comissao_recebida_ramo_ix")
+  @@schema("app")
+}
+
+model pessoa_ocorrencia {
+  id                       Int                        @id @default(autoincrement())
+  pessoa_id                Int
+  data_ocorrencia          DateTime                   @db.Date
+  descricao                String
+  ativo                    Boolean                    @default(true)
+  criado_em                DateTime                   @default(now()) @db.Timestamptz(6)
+  atualizado_em            DateTime                   @default(now()) @db.Timestamptz(6)
+  apolice_id               Int?
+  apolice                  apolice?                   @relation(fields: [apolice_id, pessoa_id], references: [id, pessoa_id], onUpdate: NoAction, map: "pessoa_ocorrencia_apolice_fk")
+  pessoa                   pessoa                     @relation(fields: [pessoa_id], references: [id], onUpdate: NoAction, map: "pessoa_ocorrencia_pessoa_fk")
+  pessoa_ocorrencia_evento pessoa_ocorrencia_evento[]
+
+  @@index([apolice_id], map: "pessoa_ocorrencia_apolice_ix")
+  @@index([pessoa_id], map: "pessoa_ocorrencia_ativa_ix", where: raw("ativo"))
+  @@index([pessoa_id], map: "pessoa_ocorrencia_pessoa_ix")
+  @@schema("app")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model pessoa_ocorrencia_evento {
+  id                BigInt            @id @default(autoincrement())
+  ocorrencia_id     Int
+  pessoa_id         Int
+  evento            String
+  ocorrido_em       DateTime          @default(dbgenerated("clock_timestamp()")) @db.Timestamptz(6)
+  pessoa_ocorrencia pessoa_ocorrencia @relation(fields: [ocorrencia_id], references: [id], onUpdate: NoAction, map: "pessoa_ocorrencia_evento_ocorrencia_fk")
+  pessoa            pessoa            @relation(fields: [pessoa_id], references: [id], onUpdate: NoAction, map: "pessoa_ocorrencia_evento_pessoa_fk")
+
+  @@index([pessoa_id, ocorrido_em, id], map: "pessoa_ocorrencia_evento_pessoa_ix")
+  @@schema("app")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model status_apolice {
+  id            Int       @id @default(autoincrement())
+  nome          String    @unique(map: "status_apolice_nome_uk") @db.Citext
+  descricao     String?
+  /// O que o status SIGNIFICA para as regras (status de cliente): pendente / vigente / encerrada.
+  /// Assim o nome pode ser trocado sem quebrar o cálculo.
+  efeito        String    @default("pendente")
+  ativo         Boolean   @default(true)
+  criado_em     DateTime  @default(now()) @db.Timestamptz(6)
+  atualizado_em DateTime  @default(now()) @db.Timestamptz(6)
+  apolice       apolice[]
+
+  @@schema("app")
+}
+
+view vw_pessoa_situacao {
+  pessoa_id             Int?
+  pessoa                String?
+  tipo_pessoa           String?
+  cpf_cnpj              String?
+  grupo                 String?
+  especial              Boolean?
+  status_cliente_id     Int?
+  situacao              String?
+  regra                 String?
+  cotacoes_em_andamento BigInt?
+
+  @@schema("app")
+}
+
+view vw_pessoa_especial_historico {
+  pessoa_id            Int?
+  pessoa               String?
+  ocorrido_em          DateTime? @db.Timestamptz(6)
+  evento               String?
+  ocorrencia_id        Int?
+  data_ocorrencia      DateTime? @db.Date
+  descricao            String?
+  apolice_id           Int?
+  ocorrencias_ativas   BigInt?
+  especial_apos_evento Boolean?
+
+  @@schema("app")
+}
+
+/// Cotação de Auto: veículo (placa, chassi, FIPE) e perfil de risco. 1:1 com cotacao.
+model cotacao_auto {
+  cotacao_id            Int       @id
+  placa                 String?
+  chassi                String?
+  renavam               String?
+  fipe_tipo             String    @default("carros")
+  fipe_codigo           String?
+  fipe_valor            Decimal?  @db.Decimal(14, 2)
+  fipe_referencia       String?
+  marca                 String?
+  modelo                String?
+  ano_fabricacao        Int?      @db.SmallInt
+  ano_modelo            Int?      @db.SmallInt
+  combustivel           String?
+  cor                   String?
+  zero_km               Boolean   @default(false)
+  blindado              Boolean   @default(false)
+  kit_gas               Boolean   @default(false)
+  cep_pernoite          String?
+  uso                   String    @default("particular")
+  condutor_e_segurado   Boolean   @default(true)
+  condutor_nome         String?
+  condutor_cpf          String?
+  condutor_nascimento   DateTime? @db.Date
+  condutor_sexo         String?
+  condutor_estado_civil String?
+  garagem_casa          String?
+  garagem_trabalho      String?
+  jovem_condutor        Boolean?
+  fonte                 String    @default("manual")
+  consultado_em         DateTime? @db.Timestamptz(6)
+  criado_em             DateTime  @default(now()) @db.Timestamptz(6)
+  atualizado_em         DateTime  @default(now()) @db.Timestamptz(6)
+  cotacao               cotacao   @relation(fields: [cotacao_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  /// Outros condutores (além do principal)
+  condutores            cotacao_auto_condutor[]
+
+  @@index([chassi], map: "cotacao_auto_chassi_ix")
+  @@index([placa], map: "cotacao_auto_placa_ix")
+  @@schema("app")
+}
+
+/// Outros condutores do veículo da cotação (além do principal em cotacao_auto), ex.: o de 18 a 25 anos que mora com o segurado
+model cotacao_auto_condutor {
+  id           Int          @id @default(autoincrement())
+  cotacao_id   Int
+  ordem        Int          @db.SmallInt
+  nome         String
+  cpf          String?
+  nascimento   DateTime?    @db.Date
+  /// feminino | masculino
+  sexo         String?
+  /// solteiro | casado | uniao_estavel | divorciado | viuvo
+  estado_civil String?
+  /// filho | conjuge | pai_mae | irmao | outro
+  relacao      String?
+  criado_em    DateTime     @default(now()) @db.Timestamptz(6)
+  auto         cotacao_auto @relation(fields: [cotacao_id], references: [cotacao_id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([cotacao_id, ordem], map: "cotacao_auto_condutor_ordem_uk")
+  @@schema("app")
+}
+
+/// Cache da consulta de veículo por placa/chassi (provedor pago).
+model veiculo_cache {
+  chave         String      @id
+  tipo          String
+  dados         Json
+  integracao_id Int?
+  consultado_em DateTime    @default(now()) @db.Timestamptz(6)
+  integracao    integracao? @relation(fields: [integracao_id], references: [id], onDelete: Restrict, onUpdate: NoAction)
+
+  @@index([consultado_em], map: "veiculo_cache_consultado_em_ix")
+  @@schema("integracao")
+}
+
+/// Produtores da cotação (funcionário OU produtor de loja) e a % de cada um na comissão; soma 100%.
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model cotacao_produtor {
+  id               Int            @id @default(autoincrement())
+  cotacao_id       Int
+  funcionario_id   Int?
+  produtor_loja_id Int?
+  percentual       Decimal        @db.Decimal(5, 2)
+  criado_em        DateTime       @default(now()) @db.Timestamptz(6)
+  atualizado_em    DateTime       @default(now()) @db.Timestamptz(6)
+  cotacao          cotacao        @relation(fields: [cotacao_id], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "cotacao_produtor_cotacao_fk")
+  funcionario      funcionario?   @relation(fields: [funcionario_id], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "cotacao_produtor_funcionario_fk")
+  produtor_loja    produtor_loja? @relation(fields: [produtor_loja_id], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "cotacao_produtor_produtor_loja_fk")
+
+  @@unique([cotacao_id, funcionario_id], map: "cotacao_produtor_funcionario_uk")
+  @@unique([cotacao_id, produtor_loja_id], map: "cotacao_produtor_produtor_loja_uk")
+  @@index([cotacao_id], map: "cotacao_produtor_cotacao_ix")
+  @@index([funcionario_id], map: "cotacao_produtor_funcionario_ix")
+  @@index([produtor_loja_id], map: "cotacao_produtor_produtor_loja_ix")
+  @@schema("app")
+}
+
+/// Canal de venda (usuário, 10/11/2026): por onde o negócio veio. Substitui o meio do "grupo de produção" do Quiver.
+model canal_venda {
+  id                    Int                   @id @default(autoincrement())
+  nome                  String                @unique(map: "canal_venda_nome_uk") @db.Citext
+  descricao             String?
+  /// A apólice/cotação deste canal precisa informar: "loja" (ex.: Teleport) ou "pa" (PA da Credi). NULL = nada
+  exige_local           String?               @db.VarChar(5)
+  /// Apólice deste canal conta neste grupo de produção (ex.: Credi). Vazio = regra normal.
+  grupo_producao_id     Int?
+  ativo                 Boolean               @default(true)
+  criado_em             DateTime              @default(now()) @db.Timestamptz(6)
+  atualizado_em         DateTime              @default(now()) @db.Timestamptz(6)
+  grupo_producao        grupo_producao?       @relation("canal_grupo", fields: [grupo_producao_id], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "canal_venda_grupo_producao_fk")
+  apolice               apolice[]
+  cotacao               cotacao[]
+  importacoes_pendentes importacao_pendente[]
+
+  @@schema("app")
+}
+
+/// PA (posto de atendimento) da Credi: local da apólice/cotação do canal Credi e origem do cliente Credi.
+model pa_credi {
+  id                    Int                   @id @default(autoincrement())
+  nome                  String                @unique(map: "pa_credi_nome_uk") @db.Citext
+  descricao             String?
+  ativo                 Boolean               @default(true)
+  criado_em             DateTime              @default(now()) @db.Timestamptz(6)
+  atualizado_em         DateTime              @default(now()) @db.Timestamptz(6)
+  apolices              apolice[]
+  cotacoes              cotacao[]
+  clientes_origem       pessoa[]
+  importacoes_pendentes importacao_pendente[]
+
+  @@schema("app")
+}
+
+/// Modelos (layouts) de relatório aceitos na importação de dados (migration 45, 11/11/2026)
+/// Sistemas de onde vêm os relatórios (Quiver, Teleport): dados do sistema; os layouts ficam em importacao_modelo (migration 66, 16/11/2026)
+model importacao_sistema {
+  id            Int                 @id @default(autoincrement())
+  /// quiver | teleport: o que o importador conhece (fixo); seg_<id> = sistema da seguradora (migration 69)
+  codigo        String              @unique(map: "importacao_sistema_codigo_uk") @db.VarChar(20)
+  nome          String              @unique(map: "importacao_sistema_nome_uk") @db.Citext
+  descricao     String?
+  ativo         Boolean             @default(true)
+  /// Seguradora dona do sistema (relatórios de comissão baixados do portal dela); NULL = Quiver / Teleport
+  seguradora_id Int?                @unique(map: "importacao_sistema_seguradora_uk")
+  seguradora    seguradora?         @relation(fields: [seguradora_id], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "importacao_sistema_seguradora_fk")
+  criado_em     DateTime            @default(now()) @db.Timestamptz(6)
+  atualizado_em DateTime            @default(now()) @db.Timestamptz(6)
+  modelos       importacao_modelo[]
+
+  @@schema("app")
+}
+
+model importacao_modelo {
+  id                   Int                @id @default(autoincrement())
+  /// Único dentro do sistema (migration 72): cada seguradora tem o seu "Comissão"
+  nome                 String             @db.Citext
+  /// quiver | teleport | seg_<id> (FK importacao_sistema.codigo)
+  sistema              String             @db.VarChar(20)
+  sistema_ref          importacao_sistema @relation(fields: [sistema], references: [codigo], onDelete: Restrict, onUpdate: NoAction, map: "importacao_modelo_sistema_fk")
+  /// producao | comissao (migration 69)
+  tipo                 String             @default("producao") @db.VarChar(10)
+  descricao            String?
+  /// Obrigatória na produção; na comissão fica vazia até o primeiro relatório da seguradora
+  coluna_chave         String?
+  coluna_data          String?
+  /// uma coluna por linha
+  colunas_obrigatorias String?
+  instrucoes           String?
+  ativo                Boolean            @default(true)
+  criado_em            DateTime           @default(now()) @db.Timestamptz(6)
+  atualizado_em        DateTime           @default(now()) @db.Timestamptz(6)
+  comissao_arquivo     comissao_arquivo[]
+
+  @@unique([sistema, nome], map: "importacao_modelo_nome_uk")
+  @@schema("app")
+}
+
+/// Histórico das importações de dados feitas pela tela (migration 45, 11/11/2026)
+model importacao {
+  id                 Int                  @id @default(autoincrement())
+  mes                DateTime             @db.Date
+  simulacao          Boolean
+  /// concluida | erro
+  situacao           String               @db.VarChar(10)
+  arquivos           Json                 @default("[]")
+  numeros            Json?
+  gravado            Json?
+  relatorio          String?
+  erro               String?
+  duracao_ms         Int?
+  usuario_id         String
+  criado_em          DateTime             @default(now()) @db.Timestamptz(6)
+  usuario            User                 @relation(fields: [usuario_id], references: [id], onUpdate: NoAction, map: "importacao_usuario_fk")
+  arquivos_guardados importacao_arquivo[]
+
+  @@index([criado_em(sort: Desc)], map: "importacao_criado_ix")
+  @@index([usuario_id], map: "importacao_usuario_ix")
+  @@schema("app")
+}
+
+/// Relatórios (CSV) das importações gravadas: o último de cada sistema no mês completa uma importação feita só com o outro (migration 65, 16/11/2026)
+model importacao_arquivo {
+  id            Int        @id @default(autoincrement())
+  importacao_id Int
+  mes           DateTime   @db.Date
+  /// quiver | teleport
+  sistema       String     @db.VarChar(20)
+  nome          String
+  conteudo      Bytes
+  linhas        Int        @default(0)
+  criado_em     DateTime   @default(now()) @db.Timestamptz(6)
+  importacao    importacao @relation(fields: [importacao_id], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "importacao_arquivo_importacao_fk")
+
+  @@index([mes, sistema, criado_em(sort: Desc)], map: "importacao_arquivo_mes_ix")
+  @@index([importacao_id], map: "importacao_arquivo_importacao_ix")
+  @@schema("app")
+}
+
+/// Relatórios de comissão enviados pela tela Importar dados, por seguradora (migration 71, 24/11/2026): guardados até o modelo da seguradora ser configurado e importado
+model comissao_arquivo {
+  id            Int               @id @default(autoincrement())
+  seguradora_id Int
+  modelo_id     Int
+  nome          String
+  tamanho       Int
+  conteudo      Bytes
+  /// aguardando | importado | descartado
+  situacao      String            @default("aguardando") @db.VarChar(12)
+  observacao    String?
+  usuario_id    String
+  enviado_em    DateTime          @default(now()) @db.Timestamptz(6)
+  /// Primeira / última data de pagamento do arquivo importado
+  periodo_de    DateTime?         @db.Date
+  periodo_ate   DateTime?         @db.Date
+  recebidas     comissao_recebida[]
+  seguradora    seguradora        @relation(fields: [seguradora_id], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "comissao_arquivo_seguradora_fk")
+  modelo        importacao_modelo @relation(fields: [modelo_id], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "comissao_arquivo_modelo_fk")
+  usuario       User              @relation(fields: [usuario_id], references: [id], onUpdate: NoAction, map: "comissao_arquivo_usuario_fk")
+
+  @@index([seguradora_id, enviado_em(sort: Desc)], map: "comissao_arquivo_seguradora_ix")
+  @@schema("app")
+}
+
+/// Cliente cadastrado em grupo sem cotação (Teleport, Porto Atendimento) esperando a apólice chegar pela importação — quadro do administrativo (13/11/2026)
+model importacao_pendente {
+  id                Int            @id @default(autoincrement())
+  pessoa_id         Int
+  usuario_id        String
+  tipo_seguro_id    Int
+  ramo_id           Int
+  grupo_producao_id Int
+  canal_venda_id    Int?
+  loja_id           Int?
+  pa_credi_id       Int?
+  funcionario_id    Int?
+  produtor_loja_id  Int?
+  observacao        String?
+  /// pendente | importada | descartada
+  status            String         @default("pendente") @db.VarChar(12)
+  /// Apólice importada que resolveu a pendência (casada por cliente + ramo)
+  apolice_id        Int?
+  resolvido_em      DateTime?      @db.Timestamptz(6)
+  resolvido_por     String?
+  criado_em         DateTime       @default(now()) @db.Timestamptz(6)
+  atualizado_em     DateTime       @default(now()) @db.Timestamptz(6)
+  pessoa            pessoa         @relation(fields: [pessoa_id], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "importacao_pendente_pessoa_fk")
+  usuario           User           @relation("pendencia_usuario", fields: [usuario_id], references: [id], onUpdate: NoAction, map: "importacao_pendente_usuario_fk")
+  resolvedor        User?          @relation("pendencia_resolvida", fields: [resolvido_por], references: [id], onUpdate: NoAction, map: "importacao_pendente_resolvido_por_fk")
+  tipo_seguro       tipo_seguro    @relation(fields: [tipo_seguro_id], references: [id], onUpdate: NoAction, map: "importacao_pendente_tipo_seguro_fk")
+  ramo              ramo           @relation(fields: [ramo_id], references: [id], onUpdate: NoAction, map: "importacao_pendente_ramo_fk")
+  grupo_producao    grupo_producao @relation(fields: [grupo_producao_id], references: [id], onUpdate: NoAction, map: "importacao_pendente_grupo_fk")
+  canal_venda       canal_venda?   @relation(fields: [canal_venda_id], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "importacao_pendente_canal_fk")
+  loja              loja?          @relation(fields: [loja_id], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "importacao_pendente_loja_fk")
+  pa_credi          pa_credi?      @relation(fields: [pa_credi_id], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "importacao_pendente_pa_fk")
+  funcionario       funcionario?   @relation(fields: [funcionario_id], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "importacao_pendente_funcionario_fk")
+  produtor_loja     produtor_loja? @relation(fields: [produtor_loja_id], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "importacao_pendente_produtor_loja_fk")
+  apolice           apolice?       @relation(fields: [apolice_id], references: [id], onDelete: SetNull, onUpdate: NoAction, map: "importacao_pendente_apolice_fk")
+
+  @@index([status], map: "importacao_pendente_status_ix")
+  @@index([pessoa_id], map: "importacao_pendente_pessoa_ix")
+  @@schema("app")
+}
+
+/// Pendente do 1º pagamento (usuário, 16/11/2026): uma por apólice importada do Quiver; o financeiro dá a baixa.
+model pendencia_pagamento {
+  id                  Int       @id @default(autoincrement())
+  apolice_id          Int       @unique(map: "pendencia_pagamento_apolice_uk")
+  /// Quiver: "Data vencimento 1ª parcela"
+  vencimento          DateTime? @db.Date
+  /// Quiver: "Forma de pagto 1ª parc" (A Vista, 30 dias)
+  forma_pagamento     String?   @db.VarChar(40)
+  quantidade_parcelas Int?      @db.SmallInt
+  /// pendente | paga | cancelada
+  status              String    @default("pendente") @db.VarChar(12)
+  observacao          String?
+  resolvido_em        DateTime? @db.Timestamptz(6)
+  resolvido_por       String?
+  criado_em           DateTime  @default(now()) @db.Timestamptz(6)
+  atualizado_em       DateTime  @default(now()) @db.Timestamptz(6)
+  apolice             apolice   @relation(fields: [apolice_id], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "pendencia_pagamento_apolice_fk")
+  resolvedor          User?     @relation(fields: [resolvido_por], references: [id], onUpdate: NoAction, map: "pendencia_pagamento_resolvido_por_fk")
+
+  @@index([status, vencimento], map: "pendencia_pagamento_status_ix")
+  @@schema("app")
+}
+
+/// Pendência documental (usuário, 16/11/2026): documento a enviar ou vistoria do carro. Manual ou automática (vistoria na importação).
+model pendencia_documento {
+  id            Int       @id @default(autoincrement())
+  pessoa_id     Int
+  apolice_id    Int?
+  /// documento | vistoria
+  tipo          String    @db.VarChar(12)
+  descricao     String
+  prazo         DateTime? @db.Date
+  /// pendente | enviado | concluida | descartada
+  status        String    @default("pendente") @db.VarChar(12)
+  /// manual | automatica
+  origem        String    @default("manual") @db.VarChar(12)
+  usuario_id    String?
+  resolvido_em  DateTime? @db.Timestamptz(6)
+  resolvido_por String?
+  criado_em     DateTime  @default(now()) @db.Timestamptz(6)
+  atualizado_em DateTime  @default(now()) @db.Timestamptz(6)
+  pessoa        pessoa    @relation(fields: [pessoa_id], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "pendencia_documento_pessoa_fk")
+  apolice       apolice?  @relation(fields: [apolice_id], references: [id], onDelete: SetNull, onUpdate: NoAction, map: "pendencia_documento_apolice_fk")
+  usuario       User?     @relation("pendencia_documento_usuario", fields: [usuario_id], references: [id], onUpdate: NoAction, map: "pendencia_documento_usuario_fk")
+  resolvedor    User?     @relation("pendencia_documento_resolvida", fields: [resolvido_por], references: [id], onUpdate: NoAction, map: "pendencia_documento_resolvido_por_fk")
+
+  @@index([status], map: "pendencia_documento_status_ix")
+  @@index([pessoa_id], map: "pendencia_documento_pessoa_ix")
+  @@schema("app")
+}
+
+/// Parcelas de comissão em aberto (RptComissaoPend do Quiver; usuário, 13/11/2026: "Financeiro pode colocar a de parcelas pendentes"). Cada carga substitui a anterior inteira.
+model comissao_pendente {
+  id                  Int       @id @default(autoincrement())
+  /// "Documento" do Quiver (= apolice.id_origem das apólices quiver_relatorio)
+  documento           BigInt?
+  apolice_id          Int?
+  ramo_id             Int?
+  seguradora          String
+  segurado            String?
+  apolice             String?
+  endosso             String?
+  proposta            String?
+  produto             String?
+  parcela             String?
+  tipo_parcela        String?
+  vencimento          DateTime? @db.Date
+  previsao_pagamento  DateTime? @db.Date
+  valor               Decimal   @db.Decimal(14, 2)
+  grupo_producao      String?
+  tipo_negocio        String?
+  inadimplente        Boolean   @default(false)
+  data_cancelamento   DateTime? @db.Date
+  motivo_cancelamento String?
+  data_emissao        DateTime? @db.Date
+  arquivo             String?
+  importado_em        DateTime  @default(now()) @db.Timestamptz(6)
+  importado_por       String?
+  apolice_ref         apolice?  @relation(fields: [apolice_id], references: [id], onDelete: SetNull, onUpdate: NoAction)
+  ramo                ramo?     @relation(fields: [ramo_id], references: [id], onDelete: SetNull, onUpdate: NoAction)
+  usuario             User?     @relation(fields: [importado_por], references: [id], onDelete: SetNull, onUpdate: NoAction)
+
+  @@index([previsao_pagamento], map: "comissao_pendente_prev_ix")
+  @@index([ramo_id], map: "comissao_pendente_ramo_ix")
+  @@index([apolice_id], map: "comissao_pendente_apolice_ix")
+  @@schema("app")
+}

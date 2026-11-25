@@ -1,17 +1,28 @@
+'use client';
+
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
-import { NavLink, useLocation } from 'react-router-dom';
+import Link from 'next/link';
+import { usePathname, useRouter } from 'next/navigation';
 
 import { Icone, type NomeIcone } from '@/components/Icone';
-import { ModalConfiguracoes } from '@/components/configuracoes/ModalConfiguracoes';
-import { useAuth } from '@/hooks/useAuth';
-import { AREAS } from '@/widgets/catalogo';
+import { cardsVisiveis, ModalConfiguracoes } from '@/components/configuracoes/ModalConfiguracoes';
+import { ModalCliente } from '@/components/clientes/ModalCliente';
+import { ModalNovoAtendimento } from '@/components/atendimentos/ModalNovoAtendimento';
 
 /**
- * Navegação lateral que expande ao passar o mouse. Hover não basta (teclado e
- * toque não têm): também expande por `:focus-within` e tem botão de fixar.
+ * Navegação lateral que expande ao passar o mouse (modelo do projeto antigo).
+ *
+ * 1. HOVER NÃO É O ÚNICO GATILHO: também expande com `:focus-within` (teclado)
+ *    e tem botão de fixar. Em toque (sem hover) o CSS a deixa sempre larga.
+ * 2. ATRASO AO RECOLHER (~220 ms): cobre a saída acidental do mouse pela borda.
+ *    Expandir é imediato.
+ * 3. GRUPO CONTINUA SENDO TOGGLE: quem fixou a barra pode fechar o grupo.
+ *
+ * O que aparece vem das permissões do banco (acesso.tela): cada item aponta
+ * para o `codigo` de uma tela e só aparece se o perfil puder VISUALIZÁ-LA.
+ * Grupo que fica sem nenhum filho visível some inteiro.
  */
 
-// Atraso ao recolher: sem ele, a saída acidental do mouse pela borda fecha a barra.
 const MS_PARA_RECOLHER = 220;
 
 interface ItemSimples {
@@ -19,89 +30,53 @@ interface ItemSimples {
   rotulo: string;
   para: string;
   icone: NomeIcone;
-  /** Ausente = visível para todos; com lista, basta ter UMA. */
-  permissao?: string | string[];
+  /** Código da tela em acesso.tela. Ausente = visível para todo usuário logado. */
+  tela?: string;
+  /** Ação exigida nessa tela (padrão: visualizar). Ex.: "Novo cliente" exige incluir. */
+  acao?: 'visualizar' | 'incluir';
+  /** Abre uma modal em vez de navegar (`para` vira só a chave do item). */
+  modal?: ModalMenu;
+}
+
+type ModalMenu = 'novo-cliente' | 'novo-atendimento';
+
+/** Permissão de uma tela para o usuário logado (vem de /api/permissoes/minhas). */
+export interface PermissaoMenu {
+  codigo: string;
+  visualizar: boolean;
+  incluir: boolean;
 }
 
 interface Grupo {
   tipo: 'grupo';
   rotulo: string;
   icone: NomeIcone;
-  filhos: ItemSimples[];
+  filhos: Entrada[];
 }
 
 type Entrada = ItemSimples | Grupo;
 
+/**
+ * Menu (usuário, 06/11/2026): Início, Dashboard (grupo: Clientes), Clientes (Cotações,
+ * Novo cliente, Buscar cliente), Financeiro, Administrativo (13/11/2026) — e Configurações no rodapé.
+ * Telas novas entram aqui conforme forem construídas (e em acesso.tela).
+ * Apólices saiu do menu por enquanto (vai para os "Produtos" da ficha do cliente).
+ */
 const NAVEGACAO: Entrada[] = [
-  { tipo: 'item', rotulo: 'Visão geral', para: '/', icone: 'painel' },
+  { tipo: 'item', rotulo: 'Início', para: '/', icone: 'inicio' },
+  // Dashboard é grupo (usuário, 09/11/2026): um item por dashboard, todos na tela "dashboard".
   {
     tipo: 'grupo',
-    rotulo: 'Dashboards',
+    rotulo: 'Dashboard',
     icone: 'dashboards',
-    // Sai do catálogo; Comissões não é área do catálogo e entra depois de Renovações.
-    filhos: AREAS.flatMap((a) => [
-      {
-        tipo: 'item' as const,
-        rotulo: a.nome,
-        para: a.rota,
-        icone: a.icone,
-        permissao: a.permissao,
-      },
-      ...(a.chave === 'renovacoes'
-        ? [
-            {
-              tipo: 'item' as const,
-              rotulo: 'Comissões',
-              para: '/dashboards/comissoes',
-              icone: 'comissoes' as const,
-              // Demonstrativo agregado, sem cliente: não há como recortar por carteira.
-              permissao: 'comissoes.todas',
-            },
-          ]
-        : []),
-    ]),
-  },
-  // Dashboards para ENXERGAR, Filas para TRABALHAR: todas as filas num grupo só.
-  {
-    tipo: 'grupo',
-    rotulo: 'Filas',
-    icone: 'apolices',
     filhos: [
-      {
-        tipo: 'item',
-        rotulo: 'Renovação',
-        para: '/filas/renovacao',
-        icone: 'renovacoes',
-        permissao: 'apolices.ler',
-      },
-      {
-        tipo: 'item',
-        rotulo: 'Comissões',
-        para: '/filas/comissoes',
-        icone: 'comissoes',
-        permissao: 'comissoes.todas',
-      },
-      {
-        tipo: 'item',
-        rotulo: 'Emissões',
-        para: '/filas/emissoes',
-        icone: 'producao',
-        permissao: 'apolices.ler',
-      },
-      {
-        tipo: 'item',
-        rotulo: 'Cadastro',
-        para: '/filas/cadastro',
-        icone: 'clientes',
-        permissao: 'clientes.ler',
-      },
-      {
-        tipo: 'item',
-        rotulo: 'Sinistros',
-        para: '/filas/sinistros',
-        icone: 'sinistros',
-        permissao: 'sinistros.ler',
-      },
+      { tipo: 'item', rotulo: 'Produção', para: '/dashboard/producao', icone: 'producao', tela: 'dashboard' },
+      // Projeção de renovação do ciclo dez→nov (usuário, 12/11/2026)
+      { tipo: 'item', rotulo: 'Projeção', para: '/dashboard/projecao', icone: 'renovacoes', tela: 'dashboard' },
+      // Ciclo contra o ciclo anterior (usuário, 12/11/2026, desenho do chefe)
+      { tipo: 'item', rotulo: 'Comparativo', para: '/dashboard/comparativo', icone: 'dashboards', tela: 'dashboard' },
+      // Vendas de carros das lojas × seguros (usuário, 11/11/2026)
+      { tipo: 'item', rotulo: 'Vendas × Seguros', para: '/dashboard/vendas', icone: 'dashboards', tela: 'dashboard' },
     ],
   },
   {
@@ -109,111 +84,100 @@ const NAVEGACAO: Entrada[] = [
     rotulo: 'Clientes',
     icone: 'clientes',
     filhos: [
-      { tipo: 'item', rotulo: 'Consultar', para: '/clientes', icone: 'clientes' },
-      {
-        tipo: 'item',
-        rotulo: 'Apólices',
-        para: '/clientes/apolices',
-        icone: 'apolices',
-        permissao: 'apolices.ler',
-      },
-      {
-        tipo: 'item',
-        rotulo: 'Novo cliente',
-        para: '/clientes/novo',
-        icone: 'clientes',
-        permissao: 'clientes.gerenciar',
-      },
-      // Cotar pré-cadastra o cliente: mesma permissão de cadastrar.
-      {
-        tipo: 'item',
-        rotulo: 'Cotações',
-        para: '/clientes/cotacoes',
-        icone: 'apolices',
-        permissao: 'clientes.gerenciar',
-      },
+      { tipo: 'item', rotulo: 'Cotações', para: '/cotacoes', icone: 'cotacoes', tela: 'cotacao' },
+      { tipo: 'item', rotulo: 'Novo cliente', para: '#novo-cliente', icone: 'novo-cliente', tela: 'pessoa', acao: 'incluir', modal: 'novo-cliente' },
+      { tipo: 'item', rotulo: 'Buscar cliente', para: '/clientes', icone: 'buscar', tela: 'pessoa' },
     ],
   },
+  // Atendimentos (usuário, 13/11/2026: "uma opção para listar atendimentos e outra para criar atendimento"):
+  // a lista também abre atendimento e sinistro; só com produto ativo no cliente.
   {
     tipo: 'grupo',
-    rotulo: 'Importações',
-    icone: 'apolices',
+    rotulo: 'Atendimentos',
+    icone: 'sinistros',
     filhos: [
+      { tipo: 'item', rotulo: 'Listar atendimentos', para: '/atendimentos', icone: 'buscar', tela: 'atendimento' },
       {
         tipo: 'item',
-        rotulo: 'Importar arquivos',
-        para: '/importacoes',
-        icone: 'apolices',
-        // Separada de `clientes.gerenciar`: a carga espelha o arquivo e pode apagar em massa.
-        permissao: ['importacao.gerenciar', 'importacao.parcelas'],
-      },
-      {
-        tipo: 'item',
-        rotulo: 'Auditoria',
-        para: '/importacoes/auditoria',
-        icone: 'apolices',
-        permissao: 'auditoria.ler',
+        rotulo: 'Novo atendimento',
+        para: '#novo-atendimento',
+        icone: 'novo-cliente',
+        tela: 'atendimento',
+        acao: 'incluir',
+        modal: 'novo-atendimento',
       },
     ],
   },
+  // Financeiro é grupo (usuário, 13/11/2026: "não tem que ter uma opção de parcelas pendentes dentro,
+  // justamente para que caso eu tenha outras opções de financeiro eu coloque"): uma tela por opção.
   {
     tipo: 'grupo',
     rotulo: 'Financeiro',
     icone: 'comissoes',
     filhos: [
-      {
-        tipo: 'item',
-        rotulo: 'Inadimplência',
-        para: '/financeiro/inadimplencia',
-        icone: 'comissoes',
-        // Permissão própria: o papel Parcelas cobra atraso e não vê comissão.
-        permissao: 'inadimplencia.ler',
-      },
-      {
-        tipo: 'item',
-        rotulo: 'Conciliação',
-        para: '/financeiro/conciliacao',
-        icone: 'comissoes',
-        permissao: 'comissoes.todas',
-      },
-      {
-        tipo: 'item',
-        rotulo: 'Previsão de entrada',
-        para: '/financeiro/previsao',
-        icone: 'comissoes',
-        permissao: 'comissoes.todas',
-      },
-      {
-        tipo: 'item',
-        rotulo: 'Estornos',
-        para: '/financeiro/estornos',
-        icone: 'comissoes',
-        permissao: 'comissoes.todas',
-      },
+      { tipo: 'item', rotulo: 'Parcelas pendentes', para: '/financeiro/parcelas-pendentes', icone: 'comissoes', tela: 'parcelas_pendentes' },
+      // 1º pagamento das apólices importadas (usuário, 16/11/2026)
+      { tipo: 'item', rotulo: 'Pendentes do 1º pagamento', para: '/financeiro/primeiro-pagamento', icone: 'comissoes', tela: 'pendencia_pagamento' },
     ],
   },
+  // Relatórios (usuário, 13/11/2026: "crie uma opção de relatórios, ali dentro deve ter clientes, comissão,
+  // pendências administrativas"): uma tela (e permissão) por relatório.
+  {
+    tipo: 'grupo',
+    rotulo: 'Relatórios',
+    icone: 'apolices',
+    filhos: [
+      { tipo: 'item', rotulo: 'Clientes', para: '/relatorios/clientes', icone: 'clientes', tela: 'relatorio_clientes' },
+      { tipo: 'item', rotulo: 'Comissão', para: '/relatorios/comissao', icone: 'comissoes', tela: 'relatorio_comissao' },
+      { tipo: 'item', rotulo: 'Pendências administrativas', para: '/relatorios/pendencias', icone: 'integracao', tela: 'relatorio_pendencias' },
+    ],
+  },
+  // Administrativo (usuário, 13/11/2026: "crie na sidebar a opção de administrativo. e ali coloque o novo
+  // kanban que criou. e as opções de importação de arquivos"): saíram de Clientes e de Configurações
+  // (os Modelos de importação continuam em Configurações › Importação).
+  {
+    tipo: 'grupo',
+    rotulo: 'Administrativo',
+    icone: 'cadastros',
+    filhos: [
+      // Teleport e Porto Atendimento não abrem cotação: viram pendência do administrativo (13/11/2026)
+      { tipo: 'item', rotulo: 'Pendências de importação', para: '/administrativo/pendencias', icone: 'integracao', tela: 'importacao_pendente' },
+      // Documento a enviar ou vistoria do carro (usuário, 16/11/2026)
+      { tipo: 'item', rotulo: 'Pendências documentais', para: '/administrativo/pendencias-documentais', icone: 'integracao', tela: 'pendencia_documento' },
+      { tipo: 'item', rotulo: 'Importar dados', para: '/administrativo/importacao', icone: 'producao', tela: 'importacao' },
+    ],
+  },
+  // Cadastros de apoio (seguradoras, ramos, status, grupos, endereços),
+  // acessos, integrações e sistema NÃO ficam aqui: estão nos cards do botão
+  // Configurações do rodapé (ver ModalConfiguracoes).
 ];
 
-export function Sidebar(): React.JSX.Element {
-  const { temPermissao } = useAuth();
-  const local = useLocation();
+export function Sidebar({ permissoes }: { permissoes: PermissaoMenu[] }): React.JSX.Element {
+  const telasVisiveis = permissoes.filter((p) => p.visualizar).map((p) => p.codigo);
+  const pathname = usePathname();
+  const router = useRouter();
   const idNav = useId();
 
   const [sobreposta, setSobreposta] = useState(false);
   const [fixada, setFixada] = useState(false);
   const [configAberto, setConfigAberto] = useState(false);
+  const [modalAberta, setModalAberta] = useState<ModalMenu | null>(null);
   const temporizador = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const expandida = fixada || sobreposta;
 
-  /** Grupos abertos. O que contém a rota atual começa aberto. */
+  /** Grupos abertos, pelo CAMINHO ("Cadastros"). O ramo da rota atual começa aberto. */
   const [abertos, setAbertos] = useState<Set<string>>(() => {
     const inicial = new Set<string>();
-    for (const entrada of NAVEGACAO) {
-      if (entrada.tipo === 'grupo' && entrada.filhos.some((f) => f.para === local.pathname)) {
-        inicial.add(entrada.rotulo);
+    const abrirRamo = (entradas: Entrada[], prefixo: string): void => {
+      for (const e of entradas) {
+        if (e.tipo !== 'grupo') continue;
+        const caminho = `${prefixo}${e.rotulo}`;
+        if (contemRota(e, pathname)) inicial.add(caminho);
+        abrirRamo(e.filhos, `${caminho}/`);
       }
-    }
+    };
+    abrirRamo(NAVEGACAO, '');
     return inicial;
   });
 
@@ -236,24 +200,29 @@ export function Sidebar(): React.JSX.Element {
 
   useEffect(() => cancelarRecolhimento, [cancelarRecolhimento]);
 
-  function alternarGrupo(rotulo: string): void {
+  function alternarGrupo(caminho: string): void {
     setAbertos((anterior) => {
       const proximo = new Set(anterior);
-      if (proximo.has(rotulo)) proximo.delete(rotulo);
-      else proximo.add(rotulo);
+      if (proximo.has(caminho)) proximo.delete(caminho);
+      else proximo.add(caminho);
       return proximo;
     });
   }
 
-  // Filtra também os filhos; grupo sem filho visível some inteiro.
-  const podeVer = (item: ItemSimples): boolean => !item.permissao || temPermissao(...[item.permissao].flat());
+  const podeVer = (item: ItemSimples): boolean => {
+    if (!item.tela) return true;
+    const p = permissoes.find((x) => x.codigo === item.tela);
+    return !!p && (item.acao === 'incluir' ? p.incluir : p.visualizar);
+  };
 
-  const visiveis = NAVEGACAO.flatMap<Entrada>((entrada) => {
-    if (entrada.tipo === 'item') return podeVer(entrada) ? [entrada] : [];
-
-    const filhos = entrada.filhos.filter(podeVer);
-    return filhos.length > 0 ? [{ ...entrada, filhos }] : [];
-  });
+  const filtrar = (entradas: Entrada[]): Entrada[] =>
+    entradas.flatMap<Entrada>((entrada) => {
+      if (entrada.tipo === 'item') return podeVer(entrada) ? [entrada] : [];
+      const filhos = filtrar(entrada.filhos);
+      return filhos.length > 0 ? [{ ...entrada, filhos }] : [];
+    });
+  const visiveis = filtrar(NAVEGACAO);
+  const temConfiguracao = cardsVisiveis(telasVisiveis).length > 0;
 
   return (
     <>
@@ -264,15 +233,11 @@ export function Sidebar(): React.JSX.Element {
         aria-label="Navegação principal"
       >
         <div className="sidebar__topo">
-          {/* Duas imagens: o logo completo vira borrão a 36 px; a marca não. */}
+          {/* Duas imagens: a marca é legível a 36 px; o logo completo vira borrão nesse tamanho. */}
+          {/* eslint-disable-next-line @next/next/no-img-element -- PNGs pequenos, mesmo comportamento do modelo */}
           <img className="sidebar__marca" src="/marca.svg" alt="" width={36} height={36} />
-          <img
-            className="sidebar__logo"
-            src="/logo.svg"
-            alt={import.meta.env.VITE_APP_NAME ?? 'MinhaCorretora'}
-            width={140}
-            height={40}
-          />
+          {/* eslint-disable-next-line @next/next/no-img-element -- idem */}
+          <img className="sidebar__logo" src="/logo.svg" alt="MinhaCorretora" width={140} height={40} />
 
           <button
             type="button"
@@ -282,9 +247,7 @@ export function Sidebar(): React.JSX.Element {
             title={fixada ? 'Desafixar a barra' : 'Manter a barra aberta'}
           >
             <Icone nome="fixar" tamanho={16} />
-            <span className="visualmente-oculto">
-              {fixada ? 'Desafixar a barra lateral' : 'Manter a barra lateral aberta'}
-            </span>
+            <span className="visualmente-oculto">{fixada ? 'Desafixar a barra lateral' : 'Manter a barra lateral aberta'}</span>
           </button>
         </div>
 
@@ -292,15 +255,18 @@ export function Sidebar(): React.JSX.Element {
           {visiveis.map((entrada) =>
             entrada.tipo === 'item' ? (
               <li key={entrada.para}>
-                <ItemLink item={entrada} expandida={expandida} />
+                <ItemLink item={entrada} expandida={expandida} ativo={pathname === entrada.para} aoAbrirModal={setModalAberta} />
               </li>
             ) : (
               <li key={entrada.rotulo}>
                 <GrupoSanfona
                   grupo={entrada}
+                  caminho={entrada.rotulo}
                   expandida={expandida}
-                  aberto={abertos.has(entrada.rotulo)}
-                  aoAlternar={() => alternarGrupo(entrada.rotulo)}
+                  abertos={abertos}
+                  aoAlternar={alternarGrupo}
+                  pathname={pathname}
+                  aoAbrirModal={setModalAberta}
                 />
               </li>
             ),
@@ -309,10 +275,12 @@ export function Sidebar(): React.JSX.Element {
 
         <div className="sidebar__rodape">
           {/*
-          Modal, não rota: não perde a rolagem e os filtros da tela. O portão vale
-          porque toda seção do modal exige permissão; seção universal o derruba.
+          Configurações abre modal, não navega: ajustar um acesso é tarefa
+          lateral, e o usuário volta para a tela em que estava sem perder
+          rolagem nem filtros. O botão só aparece se o perfil vê ao menos uma
+          seção — senão a pessoa abriria um modal vazio.
         */}
-          {temPermissao('usuarios.gerenciar', 'integracao.gerenciar') && (
+          {temConfiguracao && (
             <button
               type="button"
               className="sidebar__link"
@@ -330,7 +298,17 @@ export function Sidebar(): React.JSX.Element {
         </div>
       </nav>
 
-      <ModalConfiguracoes aberto={configAberto} aoFechar={() => setConfigAberto(false)} />
+      <ModalCliente aberto={modalAberta === 'novo-cliente'} aoFechar={() => setModalAberta(null)} />
+      {/* Novo atendimento em modal (usuário, 13/11/2026); ao abrir, vai para a lista com o detalhe. */}
+      <ModalNovoAtendimento
+        aberto={modalAberta === 'novo-atendimento'}
+        aoFechar={() => setModalAberta(null)}
+        aoCriar={(a) => {
+          setModalAberta(null);
+          router.push(`/atendimentos?abrir=${a.id}`);
+        }}
+      />
+      <ModalConfiguracoes aberto={configAberto} aoFechar={() => setConfigAberto(false)} telasVisiveis={telasVisiveis} />
     </>
   );
 }
@@ -338,20 +316,40 @@ export function Sidebar(): React.JSX.Element {
 function ItemLink({
   item,
   expandida,
+  ativo,
   filho = false,
+  aoAbrirModal,
 }: {
   item: ItemSimples;
   expandida: boolean;
+  ativo: boolean;
   filho?: boolean;
+  aoAbrirModal: (m: ModalMenu) => void;
 }): React.JSX.Element {
+  if (item.modal) {
+    const modal = item.modal;
+    return (
+      <button
+        type="button"
+        className={`sidebar__link${filho ? ' sidebar__link--filho' : ''}`}
+        onClick={() => aoAbrirModal(modal)}
+        aria-haspopup="dialog"
+        title={expandida ? undefined : item.rotulo}
+        aria-label={expandida ? undefined : item.rotulo}
+      >
+        <span className="sidebar__icone">
+          <Icone nome={item.icone} tamanho={filho ? 18 : 20} />
+        </span>
+        <span className="sidebar__rotulo">{item.rotulo}</span>
+      </button>
+    );
+  }
   return (
-    <NavLink
-      to={item.para}
-      end={item.para === '/'}
-      className={({ isActive }) =>
-        `sidebar__link${filho ? ' sidebar__link--filho' : ''}${isActive ? ' sidebar__link--ativo' : ''}`
-      }
-      // Recolhida, o rótulo some: title para o mouse, aria-label para o leitor de tela.
+    <Link
+      href={item.para}
+      className={`sidebar__link${filho ? ' sidebar__link--filho' : ''}${ativo ? ' sidebar__link--ativo' : ''}`}
+      aria-current={ativo ? 'page' : undefined}
+      // Recolhida, o rótulo some: title devolve a dica ao mouse e aria-label o nome ao leitor de tela.
       title={expandida ? undefined : item.rotulo}
       aria-label={expandida ? undefined : item.rotulo}
     >
@@ -359,42 +357,53 @@ function ItemLink({
         <Icone nome={item.icone} tamanho={filho ? 18 : 20} />
       </span>
       <span className="sidebar__rotulo">{item.rotulo}</span>
-    </NavLink>
+    </Link>
   );
+}
+
+/** O grupo tem, em qualquer nível abaixo dele, o item da rota `rota`. */
+function contemRota(grupo: Grupo, rota: string): boolean {
+  return grupo.filhos.some((f) => (f.tipo === 'item' ? f.para === rota : contemRota(f, rota)));
 }
 
 function GrupoSanfona({
   grupo,
+  caminho,
   expandida,
-  aberto,
+  abertos,
   aoAlternar,
+  pathname,
+  aoAbrirModal,
+  filho = false,
 }: {
   grupo: Grupo;
+  caminho: string;
   expandida: boolean;
-  aberto: boolean;
-  aoAlternar: () => void;
+  abertos: Set<string>;
+  aoAlternar: (caminho: string) => void;
+  pathname: string;
+  aoAbrirModal: (m: ModalMenu) => void;
+  filho?: boolean;
 }): React.JSX.Element {
   const idSubmenu = useId();
-  const local = useLocation();
+  const contemRotaAtual = contemRota(grupo, pathname);
 
-  const contemRotaAtual = grupo.filhos.some((f) => f.para === local.pathname);
-
-  // Recolhida, o submenu seriam ícones sem rótulo: só aparece com a barra aberta.
-  const mostrarFilhos = expandida && aberto;
+  // Recolhida, o submenu nunca aparece empilhado (seriam ícones sem rótulo).
+  const mostrarFilhos = expandida && abertos.has(caminho);
 
   return (
     <>
       <button
         type="button"
-        className={`sidebar__link sidebar__grupo${contemRotaAtual ? ' sidebar__link--ramo-ativo' : ''}`}
-        onClick={aoAlternar}
+        className={`sidebar__link sidebar__grupo${filho ? ' sidebar__link--filho' : ''}${contemRotaAtual ? ' sidebar__link--ramo-ativo' : ''}`}
+        onClick={() => aoAlternar(caminho)}
         aria-expanded={mostrarFilhos}
         aria-controls={idSubmenu}
         title={expandida ? undefined : grupo.rotulo}
         aria-label={expandida ? undefined : grupo.rotulo}
       >
         <span className="sidebar__icone">
-          <Icone nome={grupo.icone} />
+          <Icone nome={grupo.icone} tamanho={filho ? 18 : 20} />
         </span>
         <span className="sidebar__rotulo">{grupo.rotulo}</span>
         <span className={`sidebar__seta${mostrarFilhos ? ' sidebar__seta--aberta' : ''}`}>
@@ -402,16 +411,27 @@ function GrupoSanfona({
         </span>
       </button>
 
-      <ul
-        id={idSubmenu}
-        className={`sidebar__submenu${mostrarFilhos ? ' sidebar__submenu--aberto' : ''}`}
-        hidden={!mostrarFilhos}
-      >
-        {grupo.filhos.map((filho) => (
-          <li key={filho.para}>
-            <ItemLink item={filho} expandida={expandida} filho />
-          </li>
-        ))}
+      <ul id={idSubmenu} className={`sidebar__submenu${mostrarFilhos ? ' sidebar__submenu--aberto' : ''}`} hidden={!mostrarFilhos}>
+        {grupo.filhos.map((f) =>
+          f.tipo === 'item' ? (
+            <li key={f.para}>
+              <ItemLink item={f} expandida={expandida} ativo={pathname === f.para} filho aoAbrirModal={aoAbrirModal} />
+            </li>
+          ) : (
+            <li key={f.rotulo}>
+              <GrupoSanfona
+                grupo={f}
+                caminho={`${caminho}/${f.rotulo}`}
+                expandida={expandida}
+                abertos={abertos}
+                aoAlternar={aoAlternar}
+                pathname={pathname}
+                aoAbrirModal={aoAbrirModal}
+                filho
+              />
+            </li>
+          ),
+        )}
       </ul>
     </>
   );

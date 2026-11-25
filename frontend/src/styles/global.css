@@ -1,24 +1,43 @@
-/* ─── Tokens e tema. Precedência: data-theme explícito > prefers-color-scheme > claro.
-   `:root:not([data-theme='light'])` faz o claro escolhido vencer um SO em modo escuro. ─── */
+/* ───────────────────────────────────────────────────────────────────────────
+   Tokens e tema
 
-/* Fundo e bordas puxam para o verde-água; barras na `--moldura`; só os cartões são brancos. */
+   O tema segue três fontes, nesta ordem de precedência:
+
+     1. `data-theme="light"` / `"dark"` no <html> — escolha explícita da pessoa
+     2. a preferência do sistema operacional (prefers-color-scheme)
+     3. claro, como padrão
+
+   O bloco escuro do media query traz `:root:not([data-theme='light'])` para que
+   uma escolha explícita de tema claro VENÇA um sistema operacional em modo
+   escuro. Sem essa guarda, quem escolhe claro num Windows escuro continuaria
+   vendo escuro, e o seletor pareceria quebrado.
+   ─────────────────────────────────────────────────────────────────────────── */
+
+/* 06/10/2026: o claro era quase todo branco (fundo #f6f7f9, barras e cartões
+   #ffffff) e o azul sumia. Agora o FUNDO e as bordas puxam para o azul da
+   marca, a barra lateral e a superior ficam na `--moldura` (azul claro) e só
+   os cartões seguem brancos — destacados sobre o fundo, em vez de
+   confundidos com ele. Mesma receita no rosa. */
 :root {
-  --bg: #e8f4f1;
+  --bg: #e9f1f8;
   --surface: #ffffff;
-  --moldura: #d9eee9;
-  --border: #c3e0d8;
+  --moldura: #dce9f5;
+  --border: #c8d9e8;
   --text: #16181d;
   --text-muted: #565c66;
-  /* Verde da marca escurecido até 4.5:1 sobre a moldura; o puro fica em --marca-azul. */
-  --accent: #0b7466;
+  /* Derivado do azul da marca (#0089cf), escurecido até passar 4.5:1 como texto
+     sobre a moldura azul-clara (#0074b0 dava ~4:1 sobre ela).
+     O puro segue disponível em --marca-azul para uso decorativo. */
+  --accent: #00669c;
   --accent-text: #ffffff;
   --danger: #b42318;
   --radius: 10px;
 
-  /* Cores da marca (as de public/logo.svg); não mudam com o tema. */
-  --marca-navy: #0f3b3a;
-  --marca-azul: #14a38b;
-  --marca-azul-claro: #2cc4a8;
+  /* Cores da marca, extraídas dos arquivos originais em brand/ e não
+     estimadas a olho. Não mudam com o tema: a identidade é a mesma nos dois. */
+  --marca-navy: #1e2041;
+  --marca-azul: #0089cf;
+  --marca-azul-claro: #009edc;
 
   color-scheme: light;
   font-family: system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif;
@@ -26,7 +45,9 @@
   text-rendering: optimizeLegibility;
 }
 
-/* Valores escuros num lugar só, aplicados pelos dois seletores abaixo. */
+/* Os valores escuros vivem num lugar só e são aplicados pelos dois seletores
+   abaixo — duplicar a lista de cores garantiria que uma delas fica para trás na
+   primeira alteração. */
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme='light']) {
     color-scheme: dark;
@@ -37,7 +58,7 @@
     --border: #272c34;
     --text: #e8eaed;
     --text-muted: #9aa1ab;
-    --accent: #2bb8a0;
+    --accent: #0d8fd1;
     --accent-text: #0b0d10;
     --danger: #ff7b72;
   }
@@ -52,12 +73,15 @@
   --border: #272c34;
   --text: #e8eaed;
   --text-muted: #9aa1ab;
-  --accent: #2bb8a0;
+  --accent: #0d8fd1;
   --accent-text: #0b0d10;
   --danger: #ff7b72;
 }
 
-/* Rosa = tema CLARO com outra paleta (data-theme="light" junto), por isso o escuro do SO não o alcança. */
+/* Paleta ROSA (02/10/2026): o tema CLARO com outra paleta — a tela grava
+   `data-theme="light"` junto, e por isso o modo escuro do sistema não a
+   alcança (ver `aplicarTema`, src/lib/tema.ts). Branco e rosa; o destaque
+   (#c2185b) dá ~6:1 sobre o branco, acima dos 4.5:1 que o azul também cumpre. */
 :root[data-paleta='rosa'] {
   color-scheme: light;
 

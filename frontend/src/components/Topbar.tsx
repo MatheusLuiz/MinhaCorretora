@@ -1,11 +1,16 @@
-import { MenuUsuario } from '@/components/MenuUsuario';
-import { SinoNotificacoes } from '@/components/SinoNotificacoes';
-import { useAuth } from '@/hooks/useAuth';
-import { useTitulo } from '@/hooks/useTitulo';
+'use client';
 
-/** Barra superior: título da tela (informado pelo `CabecalhoPainel`) e menu do usuário. */
-export function Topbar(): React.JSX.Element {
-  const { usuario } = useAuth();
+import { MenuUsuario, type UsuarioDoMenu } from '@/components/MenuUsuario';
+import { useTitulo } from '@/components/Titulo';
+
+/**
+ * Barra superior (modelo do projeto antigo).
+ *
+ * Fica dentro da coluna de conteúdo, não por cima da sidebar: começa onde a
+ * barra lateral termina e não desliza quando ela expande. À esquerda, o título
+ * da tela aberta; à direita, longe da navegação, o menu do usuário.
+ */
+export function Topbar({ usuario }: { usuario: UsuarioDoMenu }): React.JSX.Element {
   const { atual } = useTitulo();
 
   return (
@@ -19,12 +24,7 @@ export function Topbar(): React.JSX.Element {
         )}
       </div>
 
-      {usuario?.precisaTrocarSenha && (
-        <span className="etiqueta etiqueta--atencao">Senha provisória</span>
-      )}
-
-      <SinoNotificacoes />
-      <MenuUsuario />
+      <MenuUsuario usuario={usuario} />
     </header>
   );
 }

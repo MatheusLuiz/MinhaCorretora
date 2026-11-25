@@ -50,7 +50,9 @@
   font-weight: 600;
 }
 
-/* Âncora com cara de botão: sem `inline-block`, o `width: 100%` não pega. */
+/* Âncora com cara de botão (as telas de redefinição navegam, não submetem).
+   Sem `inline-block` o `width: 100%` de `.botao--principal` não pega, porque
+   elemento inline ignora largura. */
 a.botao {
   display: inline-block;
   box-sizing: border-box;
@@ -176,6 +178,7 @@ a.botao {
   }
 }
 
+/* O logo ocupa o lugar do título de texto na tela de login. */
 .login__marca {
   margin: 0 0 0.75rem;
   line-height: 0;
@@ -188,7 +191,9 @@ a.botao {
   height: auto;
 }
 
-/* No escuro o navy do logo some: um realce por trás, sem repintar a marca. */
+/* No tema escuro o navy do logo quase some contra o fundo. Um leve realce
+   por trás devolve o contorno sem alterar as cores da marca — repintar o logo
+   seria mexer na identidade. */
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme='light']) .login__marca img,
   :root:not([data-theme='light']) .sidebar__logo,

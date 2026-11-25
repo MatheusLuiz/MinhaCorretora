@@ -1,57 +1,59 @@
-# Dependências
-node_modules/
-.pnp/
-.pnp.js
+﻿# See https://help.github.com/articles/ignoring-files/ for more about ignoring files.
 
-# Build
-dist/
-build/
-*.tsbuildinfo
+# dependencies
+/node_modules
+/.pnp
+.pnp.*
+.yarn/*
+!.yarn/patches
+!.yarn/plugins
+!.yarn/releases
+!.yarn/versions
 
-# Variáveis de ambiente — NUNCA versionar
-.env
-.env.*
-!.env.example
+# testing
+/coverage
 
-# Segredos e chaves
+# next.js
+/frontend/.next/
+/frontend/out/
+
+# production
+/build
+
+# misc
+.DS_Store
 *.pem
-*.key
-*.p12
-secrets/
 
-# Logs
-logs/
-*.log
+# debug
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
-pnpm-debug.log*
+.pnpm-debug.log*
 
-# Cobertura de testes
-coverage/
-.nyc_output/
+# env files (can opt-in for committing if needed)
+.env*
 
-# Cache
-.cache/
-.vite/
-.eslintcache
+# vercel
+.vercel
 
-# Sistema operacional
-Thumbs.db
-ehthumbs.db
-Desktop.ini
-.DS_Store
+# typescript
+*.tsbuildinfo
+next-env.d.ts
 
-# Editores
-.vscode/*
-!.vscode/extensions.json
-.idea/
-*.swp
+# exceto o modelo de variaveis
+!.env.example
 
-# Dumps de banco locais
-database/dumps/
-*.sql.gz
+# Prisma Client gerado (npm install / npm run db:generate recria)
+/backend/src/generated/
 
-# Dados operacionais e PII importados. Nunca pertencem ao repositório.
-backend/armazenamento/
-backups/
+# backups do banco
+/db/backup/
+
+/src/generated/prisma
+
+# certificados de servidor (ex.: DTWH) — ficam só na máquina
+/backend/certificados/
+*.crt
+
+# skills do Prisma instaladas para o editor (Windsurf), não são código do projeto
+/.windsurf/skills/

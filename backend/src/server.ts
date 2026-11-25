@@ -1,54 +1,76 @@
-import { env } from './config/env.js';
-import { logger } from './config/logger.js';
-import { encerrarPool, verificarConexao } from './database/pool.js';
-import { createApp } from './app.js';
-import { iniciarAgendador, pararAgendador } from './services/tarefas/agendador.js';
+import Fastify from "fastify";
+import { env } from "./env";
+import { prisma } from "./lib/prisma";
+import { rotasCadastros } from "./cadastros/rotas";
+import { rotasAuditoria } from "./rotas/auditoria";
+import { rotasAuth } from "./rotas/auth";
+import { rotasClientes } from "./rotas/clientes";
+import { rotasClientesConsulta } from "./rotas/clientes-consulta";
+import { rotasDashboardVendas } from "./rotas/dashboard-vendas";
+import { rotasDashboardProjecao } from "./rotas/dashboard-projecao";
+import { rotasDashboardComparativo } from "./rotas/dashboard-comparativo";
+import { rotasCotacoes } from "./rotas/cotacoes";
+import { rotasImportacaoPendente } from "./rotas/importacao-pendente";
+import { rotasPendencias } from "./rotas/pendencias";
+import { rotasRelatorios } from "./rotas/relatorios";
+import { rotasAtendimentos } from "./rotas/atendimentos";
+import { rotasVeiculos } from "./rotas/veiculos";
+import { rotasDocumentos } from "./rotas/documentos";
+import { rotasEnderecos } from "./rotas/enderecos";
+import { rotasImportacao } from "./rotas/importacao";
+import { rotasPerfis } from "./rotas/perfis";
+import { rotasSistema } from "./rotas/sistema";
+import { rotasUsuarios } from "./rotas/usuarios";
 
-// Banco inacessível quebra na subida, não no primeiro login.
-try {
-  await verificarConexao();
-} catch (erro) {
-  logger.fatal({ err: erro }, 'Não foi possível conectar ao MySQL. Confira as variáveis DB_* no .env.');
-  process.exit(1);
-}
-
-const app = createApp();
-
-const server = app.listen(env.PORT, env.HOST, () => {
-  logger.info(
-    `MinhaCorretora API no ar em http://${env.HOST}:${env.PORT}${env.API_PREFIX} (${env.NODE_ENV})`,
-  );
-  // Falha do agendador não derruba a API.
-  iniciarAgendador().catch((erro: unknown) => logger.error({ err: erro }, 'Agendador de tarefas não subiu'));
+const app = Fastify({
+  logger: { level: env.PRODUCAO ? "info" : "debug" },
+  // A API fica atrás do frontend (Next repassa /api/*): request.ip usa x-forwarded-for.
+  trustProxy: true,
 });
 
-/** Encerra conexões abertas antes de sair, para não derrubar requisição em voo. */
-function shutdown(signal: string): void {
-  logger.info(`Recebido ${signal}, encerrando...`);
-  pararAgendador();
-
-  server.close(() => {
-    void encerrarPool().finally(() => {
-      logger.info('Servidor encerrado.');
-      process.exit(0);
-    });
-  });
-
-  setTimeout(() => {
-    logger.error('Encerramento forçado após timeout.');
-    process.exit(1);
-  }, 10_000).unref();
-}
-
-process.on('SIGTERM', () => shutdown('SIGTERM'));
-process.on('SIGINT', () => shutdown('SIGINT'));
-
-process.on('unhandledRejection', (reason) => {
-  logger.fatal({ reason }, 'Promise rejeitada sem tratamento');
-  process.exit(1);
+// JSON com corpo VAZIO é aceito (ex.: DELETE com content-type: application/json).
+// O parser padrão do Fastify recusa com 400, o que quebraria exclusões vindas do navegador.
+app.removeContentTypeParser("application/json");
+app.addContentTypeParser("application/json", { parseAs: "string" }, (_req, corpo, pronto) => {
+  const texto = typeof corpo === "string" ? corpo : corpo.toString();
+  if (!texto.trim()) return pronto(null, undefined);
+  try {
+    pronto(null, JSON.parse(texto));
+  } catch {
+    pronto(Object.assign(new Error("JSON inválido no corpo da requisição."), { statusCode: 400 }), undefined);
+  }
 });
 
-process.on('uncaughtException', (err) => {
-  logger.fatal({ err }, 'Exceção não capturada');
-  process.exit(1);
-});
+// Ids BIGINT (logs) viram texto no JSON: JSON.stringify não sabe serializar BigInt.
+app.setReplySerializer((payload) => JSON.stringify(payload, (_chave, valor) => (typeof valor === "bigint" ? valor.toString() : valor)));
+
+await app.register(rotasAuth);
+await app.register(rotasSistema);
+await app.register(rotasCadastros);
+await app.register(rotasUsuarios);
+await app.register(rotasPerfis);
+await app.register(rotasAuditoria);
+await app.register(rotasEnderecos);
+await app.register(rotasDocumentos);
+await app.register(rotasClientes);
+await app.register(rotasClientesConsulta);
+await app.register(rotasDashboardVendas);
+await app.register(rotasDashboardProjecao);
+await app.register(rotasDashboardComparativo);
+await app.register(rotasCotacoes);
+await app.register(rotasImportacaoPendente);
+await app.register(rotasPendencias);
+await app.register(rotasRelatorios);
+await app.register(rotasAtendimentos);
+await app.register(rotasVeiculos);
+await app.register(rotasImportacao);
+
+const encerrar = async () => {
+  await app.close();
+  await prisma.$disconnect();
+  process.exit(0);
+};
+process.on("SIGINT", encerrar);
+process.on("SIGTERM", encerrar);
+
+await app.listen({ host: env.HOST, port: env.PORT });
