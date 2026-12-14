@@ -1,0 +1,153 @@
+/* ─── Marcações do cliente (usuário, 10/11/2026): VIP, Diretoria, Credi, Especial ─── */
+.marcas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem;
+  padding: 0.5rem 1.25rem 0;
+}
+
+.marca {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.125rem 0.625rem;
+  border: 1px solid currentColor;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1.5;
+  background: color-mix(in srgb, currentColor 12%, transparent);
+  font-family: inherit;
+}
+
+button.marca {
+  cursor: pointer;
+}
+
+.marca--vip {
+  color: var(--accent);
+}
+
+.marca--diretoria {
+  color: var(--atencao);
+}
+
+.marca--credi {
+  color: var(--text-muted);
+}
+
+.marca--especial {
+  color: var(--critico);
+}
+
+.marca--mini {
+  padding: 0 0.375rem;
+  font-size: 0.6875rem;
+  margin-left: 0.375rem;
+}
+
+.ocorrencias__ajuda {
+  margin: 0 0 0.5rem;
+  font-size: 0.8125rem;
+}
+
+.ocorrencias__nova {
+  display: grid;
+  grid-template-columns: 10rem minmax(0, 1fr);
+  gap: 0.5rem 1rem;
+  margin-bottom: 0.75rem;
+}
+
+.ocorrencias__descricao,
+.ocorrencias__acoes {
+  grid-column: 1 / -1;
+}
+
+.ocorrencias__acoes {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.5rem;
+}
+
+.ocorrencias__lista {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+}
+
+.ocorrencias__item {
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--critico);
+  border-radius: 8px;
+}
+
+.ocorrencias__item--encerrada {
+  border-left-color: var(--border);
+  opacity: 0.75;
+}
+
+.ocorrencias__topo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.8125rem;
+}
+
+.ocorrencias__topo .cot__link {
+  margin-left: auto;
+}
+
+.ocorrencias__texto {
+  margin: 0.25rem 0 0;
+  font-size: 0.875rem;
+  white-space: pre-wrap;
+}
+
+/* ─────────── Ficha do cliente cadastrado: Apólices, Atendimento (usuário, 11/11/2026) ─────────── */
+.ficha__resumo {
+  margin-left: 0.5rem;
+  font-size: 0.8125rem;
+  font-weight: 400;
+}
+.ficha__tabela .tabela td {
+  vertical-align: top;
+  font-size: 0.8125rem;
+}
+.ficha__sub {
+  display: block;
+  font-size: 0.75rem;
+  color: var(--text-muted);
+}
+.ficha__evento--atendimento {
+  border-left-color: var(--accent);
+}
+.ficha__evento--cotacao {
+  border-left-color: var(--atencao);
+}
+.ficha__evento--especial {
+  border-left-color: var(--critico);
+}
+.ficha__quando {
+  margin-left: auto;
+  font-size: 0.75rem;
+}
+
+/* Cotação nova (11/11/2026): tipo › um ramo › grupo + loja/PA › produtor. Linha "rótulo + valor". */
+.cliente__cot-linha {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem 0.875rem;
+  margin-bottom: 0.875rem;
+}
+.cliente__cot-rotulo {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--text-muted);
+  min-width: 7.5rem;
+}

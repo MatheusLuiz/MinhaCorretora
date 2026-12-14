@@ -57,3 +57,14 @@ next-env.d.ts
 
 # skills do Prisma instaladas para o editor (Windsurf), não são código do projeto
 /.windsurf/skills/
+
+# build de teste do Next (NEXT_DIST_DIR=.next-teste)
+/frontend/.next-teste/
+
+# arquivos importados guardados em disco (se a pasta ficar dentro do projeto)
+/arquivos/
+
+# resultados dos testes de tela (Playwright)
+/frontend/test-results/
+/frontend/playwright-report/
+/frontend/.auth/

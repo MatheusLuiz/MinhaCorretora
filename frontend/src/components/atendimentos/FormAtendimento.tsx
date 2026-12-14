@@ -3,9 +3,10 @@
 import { useEffect, useId, useState } from 'react';
 
 import { CamposSinistro, faltaNoSinistro, SINISTRO_VAZIO, type DadosSinistro } from '@/components/atendimentos/CamposSinistro';
-import { CANAIS, formatarFim, useOpcoesAtendimento, type ProdutoAtivo } from '@/components/atendimentos/comum';
+import { CANAIS, useOpcoesAtendimento, type ProdutoAtivo } from '@/components/atendimentos/comum';
 import { api, mensagemDeErro } from '@/lib/api-cliente';
 import { formatarData, formatarDocumento, formatarTelefone } from '@/lib/formatos';
+import { Dado } from '@/components/Dado';
 
 /**
  * Abrir atendimento — modal "Novo atendimento" (menu e lista). Separado POR ABAS, como o cadastro de
@@ -37,15 +38,6 @@ interface DadosCliente {
 }
 
 /** Linha "rótulo: valor" dos dados do cliente (como na Nova cotação); sem valor, não aparece. */
-function Dado({ rotulo, valor }: { rotulo: string; valor: React.ReactNode }) {
-  if (valor === null || valor === undefined || valor === '') return null;
-  return (
-    <div className="nova-cot__dado">
-      <dt>{rotulo}</dt>
-      <dd>{valor}</dd>
-    </div>
-  );
-}
 
 const ABAS = ['Cliente e produto', 'Atendimento', 'Sinistro'] as const;
 
@@ -54,7 +46,9 @@ export function FormAtendimento({ aoCriar, aoCancelar }: { aoCriar: (a: { id: nu
   const opcoes = useOpcoesAtendimento();
   const [passo, setPasso] = useState(0);
   const [busca, setBusca] = useState('');
-  const [resultados, setResultados] = useState<ClienteBusca[] | null>(null);
+  const [achados, setResultados] = useState<ClienteBusca[] | null>(null);
+  /** Com menos de 2 letras não há lista. */
+  const resultados = busca.trim().length < 2 ? null : achados;
   const [cliente, setCliente] = useState<{ id: number; nome: string; documento: string } | null>(null);
   const [dados, setDados] = useState<DadosCliente | null>(null);
   const [produtos, setProdutos] = useState<ProdutoAtivo[] | null>(null);
@@ -72,10 +66,7 @@ export function FormAtendimento({ aoCriar, aoCancelar }: { aoCriar: (a: { id: nu
   useEffect(() => {
     if (cliente) return;
     const termo = busca.trim();
-    if (termo.length < 2) {
-      setResultados(null);
-      return;
-    }
+    if (termo.length < 2) return;
     let cancelado = false;
     const t = setTimeout(() => {
       api<{ itens: ClienteBusca[] }>(`/api/atendimentos/clientes?busca=${encodeURIComponent(termo)}`)
@@ -306,7 +297,7 @@ export function FormAtendimento({ aoCriar, aoCancelar }: { aoCriar: (a: { id: nu
                           {p.ramo} · {p.seguradora}
                         </strong>
                         <small>
-                          {p.numero ? `nº ${p.numero} · ` : ''}vigente até {formatarFim(p.fim)}
+                          {p.numero ? `nº ${p.numero} · ` : ''}vigente até {formatarData(p.fim)}
                         </small>
                       </button>
                     ))}

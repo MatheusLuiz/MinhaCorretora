@@ -57,7 +57,8 @@ export function CotacaoDetalhe({
   }, [chave]);
 
   if (!autos) return <p className="texto-discreto cliente__carregando">Carregando…</p>;
-  if (autos.length === 0) return <ValoresCotacao ids={ids} aviso={aviso} aoConcluir={aoConcluir} rotuloConcluir={rotuloConcluir} salvarAoConcluir={salvarAoConcluir} />;
+  if (autos.length === 0)
+    return <ValoresCotacao ids={ids} aviso={aviso} aoConcluir={aoConcluir} rotuloConcluir={rotuloConcluir} salvarAoConcluir={salvarAoConcluir} />;
 
   // Abas (usuário, 24/11/2026): 1 Veículo → 2 Perfil de uso → 3 Seguradoras e valores.
   const varios = autos.length > 1;
@@ -108,7 +109,9 @@ export function CotacaoDetalhe({
                 return (
                   <div className="cad-acoes-form">
                     <span className="cad-acoes-form__dica">
-                      {parte === 'veiculo' ? 'Placa ou chassi e a tabela FIPE: o veículo que as seguradoras pedem para cotar.' : 'Onde o veículo dorme, como é usado e quem dirige.'}
+                      {parte === 'veiculo'
+                        ? 'Placa ou chassi e a tabela FIPE: o veículo que as seguradoras pedem para cotar.'
+                        : 'Onde o veículo dorme, como é usado e quem dirige.'}
                     </span>
                     <button type="button" className="botao botao--discreto" onClick={aoConcluir} disabled={salvando}>
                       {rotuloConcluir}
@@ -136,7 +139,15 @@ export function CotacaoDetalhe({
         );
       })}
       <div className="cotacao-detalhe__painel" role="tabpanel" id={`${id}-p-valores`} hidden={aba !== 'valores'}>
-        <ValoresCotacao ids={ids} aviso={aviso} aoConcluir={aoConcluir} rotuloConcluir={rotuloConcluir} salvarAoConcluir={salvarAoConcluir} aoEditarVeiculo={(i) => setAba(`veiculo-${i}`)} versaoVeiculo={versaoVeiculo} />
+        <ValoresCotacao
+          ids={ids}
+          aviso={aviso}
+          aoConcluir={aoConcluir}
+          rotuloConcluir={rotuloConcluir}
+          salvarAoConcluir={salvarAoConcluir}
+          aoEditarVeiculo={(i) => setAba(`veiculo-${i}`)}
+          versaoVeiculo={versaoVeiculo}
+        />
       </div>
     </div>
   );

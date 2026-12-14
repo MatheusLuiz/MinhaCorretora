@@ -34,6 +34,10 @@ model User {
   setorId                 Int?                    @map("setor_id")
   /// false = desabilitado: não entra no sistema (bloqueado no login) e sessões são encerradas.
   ativo                   Boolean                 @default(true)
+  /// Tema da tela escolhido pelo usuário (claro, escuro, rosa); nulo = segue o sistema operacional.
+  tema                    String?
+  /// true = senha provisória (criada/redefinida pelo administrador): no próximo login é obrigado a trocar.
+  trocarSenha             Boolean                 @default(false) @map("trocar_senha")
   sessions                Session[]
   accounts                Account[]
   /// Apólices e cotações pertencem ao USUÁRIO responsável (corretor), não o cliente ao usuário.
@@ -48,6 +52,7 @@ model User {
   pessoas_especiais       pessoa[]                @relation("pessoa_especial")
   importacoes             importacao[]
   comissoes_arquivos      comissao_arquivo[]
+  arquivos                arquivo[]
   importacoes_pendentes   importacao_pendente[]   @relation("pendencia_usuario")
   comissoes_pendentes     comissao_pendente[]
   pendencias_resolvidas   importacao_pendente[]   @relation("pendencia_resolvida")
@@ -55,6 +60,12 @@ model User {
   documentos_cadastrados  pendencia_documento[]   @relation("pendencia_documento_usuario")
   documentos_resolvidos   pendencia_documento[]   @relation("pendencia_documento_resolvida")
   funcionario             funcionario?
+  /// Liberações extras além do perfil (07/12/2026)
+  permissoes_extras       usuario_tela_permissao[]
+  /// Atalhos do Início marcados com estrela (09/12/2026)
+  atalhos                 usuario_atalho[]
+  /// Cards do Início a mais, além dos do perfil (09/12/2026)
+  cartoes_inicio          usuario_cartao_inicio[]
   perfil                  perfil?                 @relation(fields: [perfilId], references: [id], onDelete: Restrict, map: "user_perfil_fk")
   setor                   setor?                  @relation(fields: [setorId], references: [id], onDelete: Restrict, map: "user_setor_fk")
 
@@ -137,9 +148,13 @@ model perfil {
   ativo            Boolean                 @default(true)
   /// Pode escolher o produtor da cotação (senão é o funcionário do próprio usuário, travado) — 11/11/2026
   escolhe_produtor Boolean                 @default(false)
+  /// Só ele libera EXCLUIR (a perfis e usuários) e concede liberações extras (07/12/2026). Só muda pelo banco.
+  administrador    Boolean                 @default(false)
   criado_em        DateTime                @default(now()) @db.Timestamptz(6)
   atualizado_em    DateTime                @default(now()) @db.Timestamptz(6)
   usuarios         User[]
+  /// Cards do Início do perfil (09/12/2026)
+  cartoes_inicio   perfil_cartao_inicio[]
   permissoes       perfil_tela_permissao[]
 
   @@schema("acesso")
@@ -151,9 +166,14 @@ model tela {
   nome          String
   /// NULL = opção do modal Configurações (não é uma página com rota).
   rota          String?                 @unique(map: "tela_rota_uk")
+  /// Módulo da árvore de permissões (grupo do menu ou "Configurações › <card>")
+  grupo         String                  @default("Outros")
+  /// Ordem na árvore de permissões
+  ordem         Int                     @default(9999)
   criado_em     DateTime                @default(now()) @db.Timestamptz(6)
   atualizado_em DateTime                @default(now()) @db.Timestamptz(6)
   permissoes    perfil_tela_permissao[]
+  extras        usuario_tela_permissao[]
 
   @@schema("acesso")
 }
@@ -172,6 +192,57 @@ model perfil_tela_permissao {
 
   @@id([perfil_id, tela_id], map: "perfil_tela_permissao_pkey")
   @@index([tela_id], map: "perfil_tela_permissao_tela_ix")
+  @@schema("acesso")
+}
+
+/// Liberações EXTRAS de um usuário, além do perfil (soma). Só o perfil administrador concede (inclusive excluir).
+model usuario_tela_permissao {
+  usuario_id      String
+  tela_id         Int
+  pode_visualizar Boolean  @default(false)
+  pode_incluir    Boolean  @default(false)
+  pode_editar     Boolean  @default(false)
+  pode_excluir    Boolean  @default(false)
+  criado_em       DateTime @default(now()) @db.Timestamptz(6)
+  atualizado_em   DateTime @default(now()) @db.Timestamptz(6)
+  usuario         User     @relation(fields: [usuario_id], references: [id], onDelete: Cascade, map: "usuario_tela_permissao_usuario_fk")
+  tela            tela     @relation(fields: [tela_id], references: [id], onDelete: Cascade, map: "usuario_tela_permissao_tela_fk")
+
+  @@id([usuario_id, tela_id], map: "usuario_tela_permissao_pkey")
+  @@index([tela_id], map: "usuario_tela_permissao_tela_ix")
+  @@schema("acesso")
+}
+
+/// Atalhos do Início marcados com estrela pelo usuário (usuário, 09/12/2026). para = rota da tela; ordem = criado_em.
+model usuario_atalho {
+  usuario_id String
+  para       String   @db.VarChar(120)
+  criado_em  DateTime @default(now()) @db.Timestamptz(6)
+  usuario    User     @relation(fields: [usuario_id], references: [id], onDelete: Cascade, map: "usuario_atalho_usuario_fk")
+
+  @@id([usuario_id, para], map: "usuario_atalho_pkey")
+  @@schema("acesso")
+}
+
+/// Cards do Início que o perfil mostra (usuário, 09/12/2026). cartao = chave em backend/src/services/inicio.ts.
+model perfil_cartao_inicio {
+  perfil_id Int
+  cartao    String   @db.VarChar(40)
+  criado_em DateTime @default(now()) @db.Timestamptz(6)
+  perfil    perfil   @relation(fields: [perfil_id], references: [id], onDelete: Cascade, map: "perfil_cartao_inicio_perfil_fk")
+
+  @@id([perfil_id, cartao], map: "perfil_cartao_inicio_pkey")
+  @@schema("acesso")
+}
+
+/// Cards do Início a mais para um usuário, somados aos do perfil (usuário, 09/12/2026).
+model usuario_cartao_inicio {
+  usuario_id String
+  cartao     String   @db.VarChar(40)
+  criado_em  DateTime @default(now()) @db.Timestamptz(6)
+  usuario    User     @relation(fields: [usuario_id], references: [id], onDelete: Cascade, map: "usuario_cartao_inicio_usuario_fk")
+
+  @@id([usuario_id, cartao], map: "usuario_cartao_inicio_pkey")
   @@schema("acesso")
 }
 
@@ -200,7 +271,7 @@ model log_auditoria {
   @@schema("auditoria")
 }
 
-/// Gravada pela aplicação (src/lib/log-acesso.ts) a partir dos hooks do Better Auth.
+/// Gravada pela aplicação (src/util/log-acesso.ts) a partir dos hooks do Better Auth.
 model log_acesso {
   id         BigInt   @id @default(autoincrement())
   usuario_id String?
@@ -334,10 +405,12 @@ view vw_usuario_permissao {
   usuario         String
   email           String
   setor           String?
-  perfil          String
+  perfil          String?
   tela_codigo     String
   tela            String
   rota            String?
+  grupo           String
+  ordem           Int
   pode_visualizar Boolean
   pode_incluir    Boolean
   pode_editar     Boolean
@@ -369,6 +442,12 @@ model apolice {
   numero                String?
   ramo_id               Int
   emitida_em            DateTime?             @db.Date
+  /// Data em que a PROPOSTA foi gerada (Quiver "Data Proposta"; Teleport "Data de Emissão"); 08/12/2026.
+  proposta_em           DateTime?             @db.Date
+  /// Data do cancelamento (Quiver "Data Cancelamento"; Teleport "Cancelamento"); 08/12/2026.
+  cancelada_em          DateTime?             @db.Date
+  /// Quando sumiu do relatório do Quiver (refeita com código novo ou excluída lá); não conta na produção. 08/12/2026.
+  excluida_quiver_em    DateTime?             @db.Timestamptz(6)
   premio_liquido        Decimal?              @db.Decimal(14, 2)
   premio_total          Decimal?              @db.Decimal(14, 2)
   /// Comissão da corretora (coluna "Comissão" do relatório de produção do Quiver; usuário, 12/11/2026: dashboard Comparativo).
@@ -398,6 +477,10 @@ model apolice {
   veiculo_zero_km       Boolean?
   /// Emitida pelo Teleport (produtor de loja = sempre)
   via_teleport          Boolean               @default(false)
+  /// Chassi do veículo segurado (Teleport; 26/11/2026). Liga a apólice à venda do carro (venda_veiculo.chassi).
+  chassi                String?               @db.VarChar(20)
+  /// Placa do veículo segurado (Teleport), só letras e números; NULL quando "A/C" (a confirmar).
+  placa                 String?               @db.VarChar(8)
   grupo_producao        grupo_producao        @relation(fields: [grupo_producao_id], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "apolice_grupo_producao_fk")
   ramo                  ramo                  @relation(fields: [ramo_id], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "apolice_ramo_fk")
   funcionario           funcionario?          @relation(fields: [funcionario_id], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "apolice_funcionario_fk")
@@ -417,6 +500,7 @@ model apolice {
   pessoa_ocorrencia     pessoa_ocorrencia[]
   importacoes_pendentes importacao_pendente[]
   comissoes_pendentes   comissao_pendente[]
+  comissoes_recebidas   comissao_recebida[]
   atendimentos          atendimento[]
   pendencia_pagamento   pendencia_pagamento?
   pendencias_documento  pendencia_documento[]
@@ -430,6 +514,9 @@ model apolice {
   @@index([apolice_anterior_id], map: "apolice_anterior_ix")
   @@index([cotacao_id], map: "apolice_cotacao_ix")
   @@index([pessoa_id], map: "apolice_pessoa_ix")
+  @@index([proposta_em], map: "apolice_proposta_em_idx")
+  @@index([cancelada_em], map: "apolice_cancelada_em_idx")
+  @@index([chassi], map: "apolice_chassi_ix")
   @@index([status_apolice_id], map: "apolice_status_ix")
   @@index([seguradora_id], map: "apolice_seguradora_ix")
   @@index([tipo_seguro_id], map: "apolice_tipo_seguro_ix")
@@ -546,6 +633,9 @@ model seguradora {
   comissao_por_id    Int?
   comissao_por       seguradora?          @relation("comissao_por", fields: [comissao_por_id], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "seguradora_comissao_por_fk")
   comissao_do_grupo  seguradora[]         @relation("comissao_por")
+  /// Ramo quando o extrato de comissão não diz (Suhai: só Auto; migration 20261204110000)
+  ramo_padrao_id     Int?
+  ramo_padrao        ramo?                @relation("seguradora_ramo_padrao", fields: [ramo_padrao_id], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "seguradora_ramo_padrao_fk")
   criado_em          DateTime             @default(now()) @db.Timestamptz(6)
   atualizado_em      DateTime             @default(now()) @db.Timestamptz(6)
   integracao         integracao?          @relation(fields: [integracao_id], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "seguradora_integracao_fk")
@@ -555,6 +645,7 @@ model seguradora {
   importacao_sistema importacao_sistema?
   comissao_arquivo   comissao_arquivo[]
   calculos           cotacao_calculo[]
+  comissao_tipo_bonus comissao_tipo_bonus[]
 
   @@index([integracao_id], map: "seguradora_integracao_ix")
   @@schema("app")
@@ -666,21 +757,22 @@ model variavel_controle {
 
 /// Ramo de seguro (Auto, Vida, Residencial...). Configurações › Seguradoras › Ramos.
 model ramo {
-  id              Int               @id @default(autoincrement())
-  nome            String            @unique(map: "ramo_nome_uk") @db.Citext
-  codigo          String?           @unique(map: "ramo_codigo_uk")
-  descricao       String?
-  ativo           Boolean           @default(true)
+  id                 Int               @id @default(autoincrement())
+  nome               String            @unique(map: "ramo_nome_uk") @db.Citext
+  codigo             String?           @unique(map: "ramo_codigo_uk")
+  descricao          String?
+  ativo              Boolean           @default(true)
   /// false = fora das contagens de produção (ex.: cartões C6, Porto)
-  conta_producao  Boolean           @default(true)
+  conta_producao     Boolean           @default(true)
   /// true = a cotação deste ramo pede dados do veículo e perfil (Auto)
-  dados_veiculo   Boolean           @default(false)
-  criado_em       DateTime          @default(now()) @db.Timestamptz(6)
-  atualizado_em   DateTime          @default(now()) @db.Timestamptz(6)
-  cotacao         cotacao[]
-  pessoa_ramo     pessoa_ramo[]
-  seguradora_ramo seguradora_ramo[]
-  apolice         apolice[]
+  dados_veiculo      Boolean           @default(false)
+  criado_em          DateTime          @default(now()) @db.Timestamptz(6)
+  atualizado_em      DateTime          @default(now()) @db.Timestamptz(6)
+  cotacao            cotacao[]
+  pessoa_ramo        pessoa_ramo[]
+  seguradora_ramo    seguradora_ramo[]
+  seguradoras_padrao seguradora[]      @relation("seguradora_ramo_padrao")
+  apolice            apolice[]
 
   comissoes_recebidas   comissao_recebida[]
   comissoes_pendentes   comissao_pendente[]
@@ -1125,7 +1217,7 @@ model venda_veiculo {
   id_origem            String            @unique(map: "venda_veiculo_origem_uk") @db.Uuid
   data                 DateTime          @db.Date
   loja_id              Int?
-  /// "1.1 LOJA MATRIZ" como veio do DTWH
+  /// "1.1 MINHACORRETORA MATRIZ" como veio do DTWH
   loja_origem          String
   funcionario_loja_id  Int?
   vendedor_nome        String?
@@ -1161,10 +1253,10 @@ model venda_veiculo {
 /// Comissões RECEBIDAS (cópia do relatório RptComissaoReceb do Quiver; uma linha por parcela recebida).
 /// Sem auditoria; a carga (npm run importar:comissoes-recebidas) substitui o período do arquivo.
 model comissao_recebida {
-  id                Int       @id @default(autoincrement())
-  data_recebimento  DateTime  @db.Date
-  data_vencimento   DateTime? @db.Date
-  data_recibo       DateTime? @db.Date
+  id                Int               @id @default(autoincrement())
+  data_recebimento  DateTime          @db.Date
+  data_vencimento   DateTime?         @db.Date
+  data_recibo       DateTime?         @db.Date
   seguradora        String
   cliente           String?
   /// CPF (11) ou CNPJ (14), só dígitos
@@ -1181,27 +1273,32 @@ model comissao_recebida {
   /// APÓLICE, ENDOSSO ..., FATURA
   tipo_documento    String?
   recibo            String?
-  premio            Decimal?  @db.Decimal(14, 2)
-  percentual        Decimal?  @db.Decimal(9, 4)
-  valor             Decimal   @db.Decimal(14, 2)
+  premio            Decimal?          @db.Decimal(14, 2)
+  percentual        Decimal?          @db.Decimal(9, 4)
+  valor             Decimal           @db.Decimal(14, 2)
   /// Valor como veio do Quiver quando foi CORRIGIDO no sistema (senão NULL); correcao diz como.
-  valor_quiver      Decimal?  @db.Decimal(14, 2)
+  valor_quiver      Decimal?          @db.Decimal(14, 2)
   /// Como o valor foi corrigido ("prêmio × %", "vírgula (÷100)"); NULL = valor do Quiver.
   correcao          String?
-  /// baixa = parcela baixada (RptComissaoReceb); ocorrencia = crédito recebido que o Quiver não baixou (RptRecComOcorrenciasDet)
-  origem            String    @default("baixa")
+  /// baixa = parcela baixada (RptComissaoReceb); ocorrencia = crédito recebido que o Quiver não baixou (RptRecComOcorrenciasDet); extrato = extrato da seguradora; bonus = bônus informado só por e-mail, sem arquivo (Sancor, 10/12/2026)
+  origem            String            @default("baixa")
   /// Ocorrência do Quiver (ex.: DOCUMENTO NÃO ENCONTRADO) quando origem = ocorrencia
   ocorrencia        String?
   /// Ramo do cadastro (mesmo de-para da produção a partir do NomeRamo/produto do Quiver); NULL = ramo que não existe na produção (ex.: Prestamista)
   ramo_id           Int?
-  ramo_cadastro     ramo?     @relation(fields: [ramo_id], references: [id], onDelete: SetNull, onUpdate: NoAction, map: "comissao_recebida_ramo_fk")
-  importado_em      DateTime  @default(now()) @db.Timestamptz(6)
+  ramo_cadastro     ramo?             @relation(fields: [ramo_id], references: [id], onDelete: SetNull, onUpdate: NoAction, map: "comissao_recebida_ramo_fk")
+  importado_em      DateTime          @default(now()) @db.Timestamptz(6)
   /// Arquivo do extrato da seguradora (origem = extrato)
   arquivo_id        Int?
   arquivo           comissao_arquivo? @relation(fields: [arquivo_id], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "comissao_recebida_arquivo_fk")
   /// Comissão líquida (após IRRF/ISS) quando o extrato da seguradora informa
-  valor_liquido     Decimal?  @db.Decimal(14, 2)
+  valor_liquido     Decimal?          @db.Decimal(14, 2)
+  /// Apólice do sistema com que a linha casou (importação do extrato: nº igual sem zeros à esquerda, ramo+apólice,
+  /// nº curto do Quiver...; dentro da seguradora/grupo). NULL = não achou. Base do filtro por grupo e da aba do cliente.
+  apolice_id        Int?
+  apolice_sistema   apolice?          @relation(fields: [apolice_id], references: [id], onDelete: SetNull, onUpdate: NoAction, map: "comissao_recebida_apolice_fk")
 
+  @@index([apolice_id], map: "comissao_recebida_apolice_ix")
   @@index([arquivo_id], map: "comissao_recebida_arquivo_ix")
   @@index([data_recebimento], map: "comissao_recebida_data_ix")
   @@index([proposta], map: "comissao_recebida_proposta_ix")
@@ -1291,39 +1388,39 @@ view vw_pessoa_especial_historico {
 
 /// Cotação de Auto: veículo (placa, chassi, FIPE) e perfil de risco. 1:1 com cotacao.
 model cotacao_auto {
-  cotacao_id            Int       @id
+  cotacao_id            Int                     @id
   placa                 String?
   chassi                String?
   renavam               String?
-  fipe_tipo             String    @default("carros")
+  fipe_tipo             String                  @default("carros")
   fipe_codigo           String?
-  fipe_valor            Decimal?  @db.Decimal(14, 2)
+  fipe_valor            Decimal?                @db.Decimal(14, 2)
   fipe_referencia       String?
   marca                 String?
   modelo                String?
-  ano_fabricacao        Int?      @db.SmallInt
-  ano_modelo            Int?      @db.SmallInt
+  ano_fabricacao        Int?                    @db.SmallInt
+  ano_modelo            Int?                    @db.SmallInt
   combustivel           String?
   cor                   String?
-  zero_km               Boolean   @default(false)
-  blindado              Boolean   @default(false)
-  kit_gas               Boolean   @default(false)
+  zero_km               Boolean                 @default(false)
+  blindado              Boolean                 @default(false)
+  kit_gas               Boolean                 @default(false)
   cep_pernoite          String?
-  uso                   String    @default("particular")
-  condutor_e_segurado   Boolean   @default(true)
+  uso                   String                  @default("particular")
+  condutor_e_segurado   Boolean                 @default(true)
   condutor_nome         String?
   condutor_cpf          String?
-  condutor_nascimento   DateTime? @db.Date
+  condutor_nascimento   DateTime?               @db.Date
   condutor_sexo         String?
   condutor_estado_civil String?
   garagem_casa          String?
   garagem_trabalho      String?
   jovem_condutor        Boolean?
-  fonte                 String    @default("manual")
-  consultado_em         DateTime? @db.Timestamptz(6)
-  criado_em             DateTime  @default(now()) @db.Timestamptz(6)
-  atualizado_em         DateTime  @default(now()) @db.Timestamptz(6)
-  cotacao               cotacao   @relation(fields: [cotacao_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  fonte                 String                  @default("manual")
+  consultado_em         DateTime?               @db.Timestamptz(6)
+  criado_em             DateTime                @default(now()) @db.Timestamptz(6)
+  atualizado_em         DateTime                @default(now()) @db.Timestamptz(6)
+  cotacao               cotacao                 @relation(fields: [cotacao_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
   /// Outros condutores (além do principal)
   condutores            cotacao_auto_condutor[]
 
@@ -1485,6 +1582,7 @@ model importacao {
   criado_em          DateTime             @default(now()) @db.Timestamptz(6)
   usuario            User                 @relation(fields: [usuario_id], references: [id], onUpdate: NoAction, map: "importacao_usuario_fk")
   arquivos_guardados importacao_arquivo[]
+  arquivos_enviados  arquivo[]
 
   @@index([criado_em(sort: Desc)], map: "importacao_criado_ix")
   @@index([usuario_id], map: "importacao_usuario_ix")
@@ -1499,38 +1597,78 @@ model importacao_arquivo {
   /// quiver | teleport
   sistema       String     @db.VarChar(20)
   nome          String
-  conteudo      Bytes
   linhas        Int        @default(0)
   criado_em     DateTime   @default(now()) @db.Timestamptz(6)
+  /// Conteúdo em disco (app.arquivo, 01/12/2026)
+  arquivo_id    Int
   importacao    importacao @relation(fields: [importacao_id], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "importacao_arquivo_importacao_fk")
+  arquivo       arquivo    @relation(fields: [arquivo_id], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "importacao_arquivo_arquivo_fk")
 
   @@index([mes, sistema, criado_em(sort: Desc)], map: "importacao_arquivo_mes_ix")
   @@index([importacao_id], map: "importacao_arquivo_importacao_ix")
+  @@index([arquivo_id], map: "importacao_arquivo_arquivo_ix")
+  @@schema("app")
+}
+
+/// Arquivos enviados (importações, extratos de comissão, scripts). O conteúdo fica em disco: ARQUIVOS_DIR/<sha256[0..2]>/<sha256> (01/12/2026)
+model arquivo {
+  id                 Int                  @id @default(autoincrement())
+  /// Hash do conteúdo: nome do arquivo em disco e detector de arquivo repetido
+  sha256             String               @db.Char(64)
+  nome               String
+  tamanho            Int
+  tipo               String?              @db.VarChar(100)
+  /// importacao_producao | importacao_simulacao | comissao_extrato | script
+  origem             String               @db.VarChar(30)
+  importacao_id      Int?
+  usuario_id         String?
+  criado_em          DateTime             @default(now()) @db.Timestamptz(6)
+  importacao         importacao?          @relation(fields: [importacao_id], references: [id], onDelete: SetNull, onUpdate: NoAction, map: "arquivo_importacao_fk")
+  usuario            User?                @relation(fields: [usuario_id], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "arquivo_usuario_fk")
+  importacao_arquivo importacao_arquivo[]
+  comissao_arquivo   comissao_arquivo[]
+
+  @@index([sha256], map: "arquivo_sha256_ix")
+  @@index([criado_em(sort: Desc)], map: "arquivo_criado_ix")
+  @@index([importacao_id], map: "arquivo_importacao_ix")
   @@schema("app")
 }
 
 /// Relatórios de comissão enviados pela tela Importar dados, por seguradora (migration 71, 24/11/2026): guardados até o modelo da seguradora ser configurado e importado
 model comissao_arquivo {
-  id            Int               @id @default(autoincrement())
+  id            Int                 @id @default(autoincrement())
   seguradora_id Int
   modelo_id     Int
   nome          String
   tamanho       Int
-  conteudo      Bytes
+  /// Conteúdo em disco (app.arquivo, 01/12/2026)
+  arquivo_id    Int
+  arquivo       arquivo             @relation(fields: [arquivo_id], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "comissao_arquivo_arquivo_fk")
   /// aguardando | importado | descartado
-  situacao      String            @default("aguardando") @db.VarChar(12)
+  situacao      String              @default("aguardando") @db.VarChar(12)
   observacao    String?
   usuario_id    String
-  enviado_em    DateTime          @default(now()) @db.Timestamptz(6)
+  enviado_em    DateTime            @default(now()) @db.Timestamptz(6)
   /// Primeira / última data de pagamento do arquivo importado
-  periodo_de    DateTime?         @db.Date
-  periodo_ate   DateTime?         @db.Date
+  periodo_de    DateTime?           @db.Date
+  periodo_ate   DateTime?           @db.Date
   recebidas     comissao_recebida[]
-  seguradora    seguradora        @relation(fields: [seguradora_id], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "comissao_arquivo_seguradora_fk")
-  modelo        importacao_modelo @relation(fields: [modelo_id], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "comissao_arquivo_modelo_fk")
-  usuario       User              @relation(fields: [usuario_id], references: [id], onUpdate: NoAction, map: "comissao_arquivo_usuario_fk")
+  seguradora    seguradora          @relation(fields: [seguradora_id], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "comissao_arquivo_seguradora_fk")
+  modelo        importacao_modelo   @relation(fields: [modelo_id], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "comissao_arquivo_modelo_fk")
+  usuario       User                @relation(fields: [usuario_id], references: [id], onUpdate: NoAction, map: "comissao_arquivo_usuario_fk")
 
   @@index([seguradora_id, enviado_em(sort: Desc)], map: "comissao_arquivo_seguradora_ix")
+  @@index([arquivo_id], map: "comissao_arquivo_arquivo_ix")
+  @@schema("app")
+}
+
+/// Tipo de linha do extrato (comissao_recebida.tipo_parcela) que é bônus, por seguradora do arquivo (10/12/2026)
+model comissao_tipo_bonus {
+  seguradora_id Int
+  tipo_parcela  String
+  seguradora    seguradora @relation(fields: [seguradora_id], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "comissao_tipo_bonus_seguradora_fk")
+
+  @@id([seguradora_id, tipo_parcela], map: "comissao_tipo_bonus_pk")
   @@schema("app")
 }
 

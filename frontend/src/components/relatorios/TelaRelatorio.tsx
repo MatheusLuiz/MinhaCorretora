@@ -11,7 +11,7 @@ import { formatarData, formatarDocumento, formatarInteiro, formatarMoeda, format
  * dentro deve ter clientes, comissão, pendências administrativas").
  *
  * Mesmo desenho para todos (dashboards mínimos): filtros no cabeçalho, 3 números, a tabela e
- * "Exportar Excel" (todas as linhas, mesmos filtros). O backend (rotas/relatorios.ts) devolve
+ * "Exportar Excel" (todas as linhas, mesmos filtros). O backend (routes/relatorios.ts) devolve
  * colunas com o tipo de cada uma, então esta tela não sabe qual relatório está mostrando.
  */
 

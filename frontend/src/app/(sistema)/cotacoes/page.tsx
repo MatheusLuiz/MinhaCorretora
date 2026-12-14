@@ -8,8 +8,21 @@ import { ModalCliente } from '@/components/clientes/ModalCliente';
 import { Modal } from '@/components/Modal';
 import { CabecalhoPainel } from '@/components/Titulo';
 import { api, mensagemDeErro } from '@/lib/api-cliente';
-import { formatarData, formatarDocumento, formatarInteiro } from '@/lib/formatos';
+import { formatarData, formatarDocumento, formatarInteiro, formatarMoedaCentavos } from '@/lib/formatos';
 import { usePermissaoTela } from '@/lib/permissoes-cliente';
+import { iniciais } from '@/lib/texto';
+import {
+  type Item,
+  type Resposta,
+  type Renovar,
+  type Coluna,
+  COLUNAS,
+  ROTULO_STATUS,
+  CLASSE_STATUS,
+  ACOES,
+  diasAte,
+  type Arrastado,
+} from '../../../components/cotacoes/quadro-dados';
 
 /**
  * Clientes › Cotações (tela "cotacao"; usuário, 09/11/2026): a tela da
@@ -25,81 +38,6 @@ import { usePermissaoTela } from '@/lib/permissoes-cliente';
  *  - Fechadas e Perdidas: últimos 30 dias.
  * LISTA: a tabela com filtro de situação e paginação.
  */
-
-interface Item {
-  id: number;
-  data: string;
-  status: string;
-  cliente: { id: number; nome: string; documento: string };
-  ramo: string;
-  tipo: string;
-  responsavel: string;
-  seguradoras: number;
-  cotadas: number;
-  melhor: { seguradora: string; premio: number } | null;
-  /** Cotação de renovação (ligada a uma apólice): pode voltar para "A renovar". */
-  renovacao: boolean;
-}
-
-interface Resposta {
-  itens: Item[];
-  total: number;
-  pagina: number;
-  tamanhoPagina: number;
-  porStatus: Record<string, number>;
-}
-
-interface Renovar {
-  apoliceId: number;
-  numero: string | null;
-  cliente: { id: number; nome: string; documento: string };
-  ramo: string;
-  seguradora: string;
-  fimVigencia: string;
-  premio: number | null;
-  responsavel: string | null;
-  grupo: string | null;
-}
-
-type Coluna = 'renovar' | 'Em andamento' | 'Aguardando retorno' | 'Fechada' | 'Perdida';
-
-const COLUNAS: { chave: Coluna; titulo: string; dica: string }[] = [
-  { chave: 'renovar', titulo: 'A renovar', dica: 'Apólices que vencem nos próximos 60 dias' },
-  { chave: 'Em andamento', titulo: 'Em cotação', dica: 'Levantando os valores das seguradoras' },
-  { chave: 'Aguardando retorno', titulo: 'Aguardando retorno', dica: 'Proposta enviada, esperando o cliente' },
-  { chave: 'Fechada', titulo: 'Fechadas', dica: 'Últimos 30 dias' },
-  { chave: 'Perdida', titulo: 'Perdidas', dica: 'Últimos 30 dias' },
-];
-
-/** Nome da situação na tela ("Em andamento" é gravado, "Em cotação" é o que se lê). */
-const ROTULO_STATUS: Record<string, string> = { 'Em andamento': 'Em cotação', 'Aguardando retorno': 'Aguardando retorno', Fechada: 'Fechada', Perdida: 'Perdida' };
-const CLASSE_STATUS: Record<string, string> = { 'Em andamento': 'etiqueta--atencao', 'Aguardando retorno': 'etiqueta--atencao', Fechada: 'etiqueta--ok', Perdida: 'etiqueta--tranquilo' };
-/** Botões do cartão, por situação. */
-const ACOES: Record<string, { para: string; rotulo: string }[]> = {
-  'Em andamento': [
-    { para: 'Aguardando retorno', rotulo: 'Enviada' },
-    { para: 'Fechada', rotulo: 'Fechar' },
-    { para: 'Perdida', rotulo: 'Perdida' },
-  ],
-  'Aguardando retorno': [
-    { para: 'Fechada', rotulo: 'Fechar' },
-    { para: 'Perdida', rotulo: 'Perdida' },
-  ],
-  Fechada: [{ para: 'Em andamento', rotulo: 'Reabrir' }],
-  Perdida: [{ para: 'Em andamento', rotulo: 'Reabrir' }],
-};
-
-const moeda = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
-const iniciais = (nome: string) =>
-  nome
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((p) => p[0]!.toUpperCase())
-    .join('');
-const diasAte = (iso: string) => Math.round((Date.parse(`${iso}T00:00:00`) - Date.parse(`${new Date().toISOString().slice(0, 10)}T00:00:00`)) / 86400000);
-
-type Arrastado = { tipo: 'cotacao'; id: number } | { tipo: 'renovar'; id: number };
 
 export default function Pagina(): React.JSX.Element {
   // useSearchParams precisa de Suspense (a página é pré-renderizada).
@@ -179,16 +117,23 @@ function Cotacoes(): React.JSX.Element {
   // /cotacoes?cotacao=<id> (usuário, 11/11/2026): o Finalizar da cotação nova vem para cá — o quadro
   // recarrega (o cartão está em "Em cotação") e a cotação abre com o cliente.
   const abrirId = Number(params.get('cotacao')) || null;
+  const [abrirTratado, setAbrirTratado] = useState<number | null>(null);
+  // (null também conta: depois do router.replace, o mesmo ?cotacao=<id> pode abrir de novo)
+  if (abrirId !== abrirTratado) {
+    setAbrirTratado(abrirId);
+    if (abrirId) {
+      setModo('quadro');
+      setVersao((v) => v + 1);
+      setAberta({ id: abrirId, titulo: `Cotação nº ${abrirId}`, descricao: 'Em cotação' });
+    }
+  }
   useEffect(() => {
     if (!abrirId) return;
-    setModo('quadro');
-    recarregar();
-    setAberta({ id: abrirId, titulo: `Cotação nº ${abrirId}`, descricao: 'Em cotação' });
     api<{ cliente: { nome: string }; ramo: { nome: string } }>(`/api/cotacoes/${abrirId}`)
       .then((c) => setAberta((a) => (a?.id === abrirId ? { ...a, descricao: `${c.cliente.nome} · ${c.ramo.nome} · Em cotação` } : a)))
       .catch(() => undefined);
     router.replace('/cotacoes');
-  }, [abrirId, recarregar, router]);
+  }, [abrirId, router]);
 
   async function mudarStatus(c: Item, novo: string) {
     if (c.status === novo) return;
@@ -220,7 +165,11 @@ function Cotacoes(): React.JSX.Element {
 
   /** Desfaz o início da renovação: apaga a cotação e a apólice volta para "A renovar". */
   async function voltarParaRenovar(c: Item) {
-    if (c.cotadas > 0 && !window.confirm(`A cotação nº ${c.id} já tem ${c.cotadas} valor(es) lançado(s). Voltar para "A renovar" apaga a cotação e esses valores. Continuar?`)) return;
+    if (
+      c.cotadas > 0 &&
+      !window.confirm(`A cotação nº ${c.id} já tem ${c.cotadas} valor(es) lançado(s). Voltar para "A renovar" apaga a cotação e esses valores. Continuar?`)
+    )
+      return;
     setMudancas((m) => ({ ...m, [c.id]: 'removida' }));
     try {
       await api(`/api/cotacoes/${c.id}/renovacao`, { metodo: 'DELETE' });
@@ -331,7 +280,12 @@ function Cotacoes(): React.JSX.Element {
           </select>
         )}
         <div className="cliente__filtro" role="group" aria-label="Exibir como">
-          <button type="button" aria-pressed={modo === 'quadro'} className={modo === 'quadro' ? 'cliente__filtro--ativo' : ''} onClick={() => setModo('quadro')}>
+          <button
+            type="button"
+            aria-pressed={modo === 'quadro'}
+            className={modo === 'quadro' ? 'cliente__filtro--ativo' : ''}
+            onClick={() => setModo('quadro')}
+          >
             Quadro
           </button>
           <button type="button" aria-pressed={modo === 'lista'} className={modo === 'lista' ? 'cliente__filtro--ativo' : ''} onClick={() => setModo('lista')}>
@@ -384,14 +338,16 @@ function Cotacoes(): React.JSX.Element {
                         >
                           <div className="kanban__topo">
                             <span className="kanban__ramo">{r.ramo}</span>
-                            <span className={`kanban__prazo${dias <= 15 ? ' kanban__prazo--urgente' : ''}`}>{dias <= 0 ? 'vence hoje' : `vence em ${dias} dia${dias > 1 ? 's' : ''}`}</span>
+                            <span className={`kanban__prazo${dias <= 15 ? ' kanban__prazo--urgente' : ''}`}>
+                              {dias <= 0 ? 'vence hoje' : `vence em ${dias} dia${dias > 1 ? 's' : ''}`}
+                            </span>
                           </div>
                           <strong className="kanban__cliente">{r.cliente.nome}</strong>
                           <span className="kanban__tipo">
                             {r.seguradora} · apólice {r.numero ?? '—'}
                           </span>
                           <div className="kanban__valor">
-                            {r.premio !== null && <strong>{moeda.format(r.premio)}</strong>}
+                            {r.premio !== null && <strong>{formatarMoedaCentavos(r.premio)}</strong>}
                             <small>fim {formatarData(r.fimVigencia)}</small>
                           </div>
                           {/* Rodapé compacto: ação à esquerda, grupo e responsável à direita. */}
@@ -437,7 +393,7 @@ function Cotacoes(): React.JSX.Element {
                       <div className="kanban__valor">
                         {c.melhor ? (
                           <>
-                            <strong>{moeda.format(c.melhor.premio)}</strong>
+                            <strong>{formatarMoedaCentavos(c.melhor.premio)}</strong>
                             <small>{c.melhor.seguradora}</small>
                           </>
                         ) : (
@@ -463,7 +419,11 @@ function Cotacoes(): React.JSX.Element {
                             </button>
                           ))}
                           {(c.renovacao || c.tipo === 'Renovação') && (c.status === 'Em andamento' || c.status === 'Aguardando retorno') && (
-                            <button type="button" onClick={() => void voltarParaRenovar(c)} title="Desfaz o início da renovação: a apólice volta para A renovar">
+                            <button
+                              type="button"
+                              onClick={() => void voltarParaRenovar(c)}
+                              title="Desfaz o início da renovação: a apólice volta para A renovar"
+                            >
                               Voltar p/ A renovar
                             </button>
                           )}
@@ -476,64 +436,65 @@ function Cotacoes(): React.JSX.Element {
             );
           })}
         </div>
-      ) : (
-        status === 'renovar' ? (
-          /* Lista "A renovar": apólices vigentes que vencem em até 60 dias, sem cotação de renovação. */
-          <div className="cad-tabela tabela-rolante" aria-busy={carregando}>
-            <table className="tabela">
-              <thead>
+      ) : status === 'renovar' ? (
+        /* Lista "A renovar": apólices vigentes que vencem em até 60 dias, sem cotação de renovação. */
+        <div className="cad-tabela tabela-rolante" aria-busy={carregando}>
+          <table className="tabela">
+            <thead>
+              <tr>
+                <th>Vence</th>
+                <th>Cliente</th>
+                <th>Ramo</th>
+                <th>Seguradora</th>
+                <th>Apólice</th>
+                <th className="tabela__num">Prêmio atual</th>
+                <th>Grupo</th>
+                <th>Responsável</th>
+                <th aria-label="Ações" />
+              </tr>
+            </thead>
+            <tbody>
+              {dados?.renovar.length === 0 && (
                 <tr>
-                  <th>Vence</th>
-                  <th>Cliente</th>
-                  <th>Ramo</th>
-                  <th>Seguradora</th>
-                  <th>Apólice</th>
-                  <th className="tabela__num">Prêmio atual</th>
-                  <th>Grupo</th>
-                  <th>Responsável</th>
-                  <th aria-label="Ações" />
+                  <td colSpan={9} className="cad-vazio">
+                    {termo ? `Nenhuma apólice a renovar para “${termo}”.` : 'Nenhuma apólice vencendo nos próximos 60 dias sem cotação de renovação.'}
+                  </td>
                 </tr>
-              </thead>
-              <tbody>
-                {dados?.renovar.length === 0 && (
-                  <tr>
-                    <td colSpan={9} className="cad-vazio">
-                      {termo ? `Nenhuma apólice a renovar para “${termo}”.` : 'Nenhuma apólice vencendo nos próximos 60 dias sem cotação de renovação.'}
+              )}
+              {dados?.renovar.map((r) => {
+                const dias = diasAte(r.fimVigencia);
+                return (
+                  <tr key={r.apoliceId}>
+                    <td>
+                      {formatarData(r.fimVigencia)}
+                      <small className={`cotacoes__doc${dias <= 15 ? ' cotacoes__urgente' : ''}`}>
+                        {dias <= 0 ? 'hoje' : `em ${dias} dia${dias > 1 ? 's' : ''}`}
+                      </small>
+                    </td>
+                    <td className="clientes-lista__nome">
+                      {r.cliente.nome}
+                      <small className="cotacoes__doc tabela__mono">{formatarDocumento(r.cliente.documento)}</small>
+                    </td>
+                    <td>{r.ramo}</td>
+                    <td>{r.seguradora}</td>
+                    <td className="tabela__mono">{r.numero ?? '—'}</td>
+                    <td className="tabela__num">{r.premio !== null ? formatarMoedaCentavos(r.premio) : '—'}</td>
+                    <td>{r.grupo ?? '—'}</td>
+                    <td>{r.responsavel ?? '—'}</td>
+                    <td>
+                      {permissao?.incluir && (
+                        <button type="button" className="botao botao--discreto" disabled={renovando !== null} onClick={() => void renovar(r)}>
+                          {renovando === r.apoliceId ? 'Abrindo…' : 'Iniciar renovação'}
+                        </button>
+                      )}
                     </td>
                   </tr>
-                )}
-                {dados?.renovar.map((r) => {
-                  const dias = diasAte(r.fimVigencia);
-                  return (
-                    <tr key={r.apoliceId}>
-                      <td>
-                        {formatarData(r.fimVigencia)}
-                        <small className={`cotacoes__doc${dias <= 15 ? ' cotacoes__urgente' : ''}`}>{dias <= 0 ? 'hoje' : `em ${dias} dia${dias > 1 ? 's' : ''}`}</small>
-                      </td>
-                      <td className="clientes-lista__nome">
-                        {r.cliente.nome}
-                        <small className="cotacoes__doc tabela__mono">{formatarDocumento(r.cliente.documento)}</small>
-                      </td>
-                      <td>{r.ramo}</td>
-                      <td>{r.seguradora}</td>
-                      <td className="tabela__mono">{r.numero ?? '—'}</td>
-                      <td className="tabela__num">{r.premio !== null ? moeda.format(r.premio) : '—'}</td>
-                      <td>{r.grupo ?? '—'}</td>
-                      <td>{r.responsavel ?? '—'}</td>
-                      <td>
-                        {permissao?.incluir && (
-                          <button type="button" className="botao botao--discreto" disabled={renovando !== null} onClick={() => void renovar(r)}>
-                            {renovando === r.apoliceId ? 'Abrindo…' : 'Iniciar renovação'}
-                          </button>
-                        )}
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        ) : (
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      ) : (
         <>
           <div className="cad-tabela tabela-rolante" aria-busy={carregando}>
             <table className="tabela">
@@ -585,7 +546,7 @@ function Cotacoes(): React.JSX.Element {
                     <td>
                       {c.melhor ? (
                         <span className="cotacoes__melhor">
-                          <strong>{moeda.format(c.melhor.premio)}</strong> <small>{c.melhor.seguradora}</small>
+                          <strong>{formatarMoedaCentavos(c.melhor.premio)}</strong> <small>{c.melhor.seguradora}</small>
                         </span>
                       ) : (
                         <span className="texto-discreto">aguardando valores</span>
@@ -604,7 +565,8 @@ function Cotacoes(): React.JSX.Element {
           {dados && dados.total > 0 && (
             <div className="cad-rodape">
               <span className="texto-discreto">
-                {formatarInteiro((pagina - 1) * dados.tamanhoPagina + 1)}–{formatarInteiro(Math.min(pagina * dados.tamanhoPagina, dados.total))} de {formatarInteiro(dados.total)}
+                {formatarInteiro((pagina - 1) * dados.tamanhoPagina + 1)}–{formatarInteiro(Math.min(pagina * dados.tamanhoPagina, dados.total))} de{' '}
+                {formatarInteiro(dados.total)}
               </span>
               {paginas > 1 && (
                 <span className="cad-paginas">
@@ -622,7 +584,6 @@ function Cotacoes(): React.JSX.Element {
             </div>
           )}
         </>
-        )
       )}
 
       <Modal

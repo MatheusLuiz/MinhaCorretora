@@ -1,17 +1,21 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 
 import { Icone } from '@/components/Icone';
 import { OPCOES_TEMA, SeletorTema } from '@/components/SeletorTema';
+import { api } from '@/lib/api-cliente';
 import { authClient } from '@/lib/auth-client';
-import { aplicarTema, gravarTema, lerTema, observarTemaDoSistema, temaEfetivo, type TemaVisivel } from '@/lib/tema';
+import { aplicarTema, ehTemaVisivel, gravarTema, lerTema, observarTemaDoSistema, temaEfetivo, tirarTemaDoLogin, type TemaVisivel } from '@/lib/tema';
 
 export interface UsuarioDoMenu {
   nome: string;
   email: string;
   perfil: string | null;
+  /** Tema salvo no cadastro (preferência do usuário); null = ainda não escolheu. */
+  tema: string | null;
 }
 
 /**
@@ -33,17 +37,32 @@ export function MenuUsuario({ usuario }: { usuario: UsuarioDoMenu }): React.JSX.
   const gatilho = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
+    // Tema é PREFERÊNCIA DO USUÁRIO (04/12/2026): o escolhido na tela de login vira a preferência; senão vale o
+    // salvo no cadastro; sem nada salvo, a escolha que já estava neste computador sobe para o cadastro.
+    const doLogin = tirarTemaDoLogin();
+    const salvo = ehTemaVisivel(usuario.tema) ? usuario.tema : null;
+    const local = lerTema();
+    if (doLogin) {
+      if (doLogin !== salvo) salvarNoCadastro(doLogin);
+    } else if (salvo) {
+      if (salvo !== local) {
+        aplicarTema(salvo);
+        gravarTema(salvo);
+      }
+    } else if (local !== 'sistema') salvarNoCadastro(local);
+
     // eslint-disable-next-line react-hooks/set-state-in-effect -- sincroniza com localStorage, que só existe no navegador
     setTema(temaEfetivo());
     // Enquanto a pessoa não escolheu, o Windows manda; depois da escolha, não.
     if (lerTema() !== 'sistema') return;
     return observarTemaDoSistema(() => setTema(temaEfetivo()));
-  }, []);
+  }, [usuario.tema]);
 
   function escolherTema(proximo: TemaVisivel): void {
     setTema(proximo);
     aplicarTema(proximo);
     gravarTema(proximo);
+    salvarNoCadastro(proximo);
   }
 
   async function sair(): Promise<void> {
@@ -113,6 +132,12 @@ export function MenuUsuario({ usuario }: { usuario: UsuarioDoMenu }): React.JSX.
           </header>
 
           <div className="menu-usuario__grupo">
+            {/* Meu acesso saiu do menu (usuário, 07/12/2026: "ele não deve existir") */}
+            {/* Trocar senha (07/12/2026): troca voluntária; a obrigatória (senha provisória) continua depois do login */}
+            <Link href="/trocar-senha" className="menu-usuario__item" role="menuitem" onClick={() => setAberto(false)}>
+              <Icone nome="perfis" tamanho={16} />
+              Trocar senha
+            </Link>
             <button
               type="button"
               className="menu-usuario__item"
@@ -153,6 +178,11 @@ export function MenuUsuario({ usuario }: { usuario: UsuarioDoMenu }): React.JSX.
       )}
     </div>
   );
+}
+
+/** Grava o tema no cadastro do usuário. Falhou (sem rede)? A escolha continua valendo neste computador. */
+function salvarNoCadastro(tema: TemaVisivel): void {
+  api('/api/preferencias/tema', { metodo: 'PUT', corpo: { tema } }).catch(() => {});
 }
 
 function iniciais(nome: string | undefined): string {

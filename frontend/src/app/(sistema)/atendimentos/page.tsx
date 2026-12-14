@@ -3,12 +3,12 @@
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useState } from 'react';
 
-import { classeStatus, dataHora, rotuloStatus, useOpcoesAtendimento } from '@/components/atendimentos/comum';
+import { classeStatus, rotuloStatus, useOpcoesAtendimento } from '@/components/atendimentos/comum';
 import { ModalNovoAtendimento } from '@/components/atendimentos/ModalNovoAtendimento';
 import { ModalAtendimento } from '@/components/atendimentos/ModalAtendimento';
 import { CabecalhoPainel } from '@/components/Titulo';
 import { api, mensagemDeErro } from '@/lib/api-cliente';
-import { formatarInteiro } from '@/lib/formatos';
+import { formatarInteiro, formatarDataHora } from '@/lib/formatos';
 import { usePermissaoTela } from '@/lib/permissoes-cliente';
 
 /**
@@ -62,7 +62,8 @@ function Atendimentos(): React.JSX.Element {
   const [versao, setVersao] = useState(0);
   const [dados, setDados] = useState<Resposta | null>(null);
   const [erro, setErro] = useState<string | null>(null);
-  const [carregando, setCarregando] = useState(true);
+  /** Último pedido respondido (filtros + versão): carregando = a tela pede outro. */
+  const [respondido, setRespondido] = useState<string | null>(null);
   // "?novo=1" (link antigo /atendimentos/novo) já abre o Novo atendimento.
   const [novo, setNovo] = useState(() => params.get('novo') === '1');
   const abrir = Number(params.get('abrir')) || null;
@@ -75,28 +76,30 @@ function Atendimentos(): React.JSX.Element {
     return () => clearTimeout(t);
   }, [busca]);
 
+  const consulta = new URLSearchParams({
+    situacao,
+    pagina: String(pagina),
+    ...(termo ? { busca: termo } : {}),
+    ...(tipo ? { sinistro: tipo } : {}),
+    ...(assunto ? { assunto } : {}),
+  }).toString();
+  const pedido = `${consulta}|${versao}|${abrir ?? ''}`;
+  const carregando = respondido !== pedido;
+
   useEffect(() => {
     let cancelado = false;
-    setCarregando(true);
-    const qs = new URLSearchParams({
-      situacao,
-      pagina: String(pagina),
-      ...(termo ? { busca: termo } : {}),
-      ...(tipo ? { sinistro: tipo } : {}),
-      ...(assunto ? { assunto } : {}),
-    });
-    api<Resposta>(`/api/atendimentos?${qs}`)
+    api<Resposta>(`/api/atendimentos?${consulta}`)
       .then((r) => {
         if (cancelado) return;
         setDados(r);
         setErro(null);
       })
       .catch((e) => !cancelado && setErro(mensagemDeErro(e)))
-      .finally(() => !cancelado && setCarregando(false));
+      .finally(() => !cancelado && setRespondido(pedido));
     return () => {
       cancelado = true;
     };
-  }, [termo, tipo, assunto, situacao, pagina, versao, abrir]);
+  }, [consulta, pedido]);
 
   const abrirDetalhe = (id: number | null) => router.replace(id ? `/atendimentos?abrir=${id}` : '/atendimentos', { scroll: false });
   const paginas = dados ? Math.max(1, Math.ceil(dados.total / dados.tamanhoPagina)) : 1;
@@ -234,7 +237,7 @@ function Atendimentos(): React.JSX.Element {
                 <td>
                   <span className={`etiqueta ${classeStatus(a.status)}`}>{rotuloStatus(a.status)}</span>
                 </td>
-                <td>{dataHora(a.dataHora)}</td>
+                <td>{formatarDataHora(a.dataHora)}</td>
                 <td>{a.responsavel}</td>
               </tr>
             ))}

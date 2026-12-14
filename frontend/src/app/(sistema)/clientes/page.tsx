@@ -95,6 +95,12 @@ function BuscarCliente(): React.JSX.Element {
     if (periodo) qs.set('periodo', periodo);
     const recorte = params.get('recorte');
     if (periodo && recorte) qs.set('recorte', recorte);
+    const dataP = params.get('data');
+    if (periodo && dataP === 'emissao') qs.set('data', dataP);
+    const produtoP = params.get('produto');
+    if (periodo && produtoP === 'consorcio') qs.set('produto', produtoP);
+    const ramoP = params.get('ramo');
+    if (periodo && ramoP && /^\d+$/.test(ramoP)) qs.set('ramo', ramoP);
   }
   const chave = `${qs}#${versao}`;
   const carregando = dados?.chave !== chave;
@@ -251,9 +257,7 @@ function BuscarCliente(): React.JSX.Element {
                   {c.telefone || c.email ? (
                     <>
                       {c.telefone && <span>{formatarTelefone(c.telefone)}</span>}
-                      {c.email && (
-                        <small title={c.email}>{c.email}</small>
-                      )}
+                      {c.email && <small title={c.email}>{c.email}</small>}
                     </>
                   ) : (
                     <span className="texto-discreto">—</span>
@@ -271,7 +275,8 @@ function BuscarCliente(): React.JSX.Element {
       {dados && dados.total > 0 && (
         <div className="cad-rodape">
           <span className="texto-discreto">
-            {formatarInteiro((pagina - 1) * dados.tamanhoPagina + 1)}–{formatarInteiro(Math.min(pagina * dados.tamanhoPagina, dados.total))} de {formatarInteiro(dados.total)}
+            {formatarInteiro((pagina - 1) * dados.tamanhoPagina + 1)}–{formatarInteiro(Math.min(pagina * dados.tamanhoPagina, dados.total))} de{' '}
+            {formatarInteiro(dados.total)}
           </span>
           {paginas > 1 && (
             <span className="cad-paginas">
@@ -289,12 +294,7 @@ function BuscarCliente(): React.JSX.Element {
         </div>
       )}
 
-      <ModalCliente
-        aberto={aberto !== null}
-        clienteId={typeof aberto === 'number' ? aberto : null}
-        aoFechar={() => setAberto(null)}
-        aoSalvar={recarregar}
-      />
+      <ModalCliente aberto={aberto !== null} clienteId={typeof aberto === 'number' ? aberto : null} aoFechar={() => setAberto(null)} aoSalvar={recarregar} />
     </div>
   );
 }

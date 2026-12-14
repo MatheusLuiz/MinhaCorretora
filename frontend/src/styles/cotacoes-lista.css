@@ -1,0 +1,161 @@
+/* ─────────── Cotações (lista e Nova cotação) ─────────── */
+.cotacoes__doc {
+  display: block;
+  font-size: 0.75rem;
+  font-weight: 400;
+  color: var(--text-muted);
+}
+
+.cotacoes__melhor strong {
+  font-variant-numeric: tabular-nums;
+}
+
+.cotacoes__melhor small {
+  color: var(--text-muted);
+}
+
+.nova-cot .cliente__secao {
+  margin: 0;
+}
+
+.nova-cot__cliente {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--accent);
+  border-radius: var(--radius);
+  background: color-mix(in srgb, var(--accent) 6%, var(--surface));
+}
+
+.nova-cot__cliente div {
+  display: flex;
+  flex-direction: column;
+}
+
+.nova-cot__cliente small {
+  color: var(--text-muted);
+}
+
+.nova-cot__achados {
+  list-style: none;
+  margin: 0.5rem 0 0;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+
+.nova-cot__achados li + li {
+  border-top: 1px solid var(--border);
+}
+
+.nova-cot__achados button {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.5rem 0.875rem;
+  border: 0;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.nova-cot__achados button:hover,
+.nova-cot__achados button:focus-visible {
+  background: color-mix(in srgb, var(--accent) 8%, var(--surface));
+}
+
+.nova-cot__achados small {
+  color: var(--text-muted);
+}
+
+.nova-cot__nenhum {
+  padding: 0.5rem 0.875rem;
+}
+
+.nova-cot__link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  text-decoration: underline;
+}
+
+.nova-cot__ramos {
+  margin-top: 0.75rem;
+}
+
+.nova-cot .cliente__cotacao {
+  margin-top: 0.75rem;
+}
+
+/* Nova cotação em abas: dados do cliente (só exibição). */
+.nova-cot__acoes {
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.nova-cot__dados {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.875rem 1.25rem;
+  margin: 0;
+}
+
+.nova-cot__dado {
+  min-width: 0;
+}
+
+.nova-cot__dado--largo {
+  grid-column: span 2;
+}
+
+.nova-cot__dado dt {
+  font-size: 0.75rem;
+  color: var(--text-muted);
+  margin-bottom: 0.125rem;
+}
+
+.nova-cot__dado dd {
+  margin: 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.nova-cot__lista {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.nova-cot__lista li {
+  display: flex;
+  flex-direction: column;
+  padding: 0.5rem 0.875rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.nova-cot__lista small {
+  color: var(--text-muted);
+  font-size: 0.75rem;
+}
+
+@media (max-width: 720px) {
+  .nova-cot__dados {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

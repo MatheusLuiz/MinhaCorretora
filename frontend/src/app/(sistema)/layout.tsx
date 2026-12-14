@@ -26,6 +26,8 @@ async function Moldura({ children }: { children: React.ReactNode }) {
   const eu = await minhasPermissoes();
   // O proxy só viu que havia cookie; se a sessão expirou ou é inválida, volta ao login.
   if (!eu) redirect('/login');
+  // Senha provisória (04/12/2026): primeiro troca, depois usa o sistema.
+  if (eu.usuario.trocarSenha) redirect('/trocar-senha');
 
   const permissoes = eu.telas.map((t) => ({ codigo: t.codigo, visualizar: t.visualizar, incluir: t.incluir }));
 
@@ -36,10 +38,10 @@ async function Moldura({ children }: { children: React.ReactNode }) {
           Pular para o conteúdo
         </a>
 
-        <Sidebar permissoes={permissoes} />
+        <Sidebar permissoes={permissoes} atalhos={eu.atalhos ?? []} />
 
         <div className="layout__coluna">
-          <Topbar usuario={{ nome: eu.usuario.nome, email: eu.usuario.email, perfil: eu.perfil }} />
+          <Topbar usuario={{ nome: eu.usuario.nome, email: eu.usuario.email, perfil: eu.perfil, tema: eu.usuario.tema }} />
 
           <main className="layout__conteudo" id="conteudo">
             {children}

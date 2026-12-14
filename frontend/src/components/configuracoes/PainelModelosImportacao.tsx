@@ -214,7 +214,13 @@ function JanelaSistema({
     <Modal aberto aoFechar={aoFechar} titulo={sistema.nome} descricao="Sistema de importação" tamanho="medio">
       <div className="modal__conteudo importacao-sistema">
         <div className="cad-abas" role="tablist" aria-label={`Seções de ${sistema.nome}`}>
-          <button type="button" role="tab" aria-selected={aba === 'dados'} className={`cad-aba${aba === 'dados' ? ' cad-aba--ativa' : ''}`} onClick={() => setAba('dados')}>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={aba === 'dados'}
+            className={`cad-aba${aba === 'dados' ? ' cad-aba--ativa' : ''}`}
+            onClick={() => setAba('dados')}
+          >
             Dados
           </button>
           <button
@@ -323,7 +329,9 @@ function JanelaSistema({
                       </td>
                       <td>{m.coluna_chave ? String(m.coluna_chave) : <span className="texto-discreto">a definir (1º relatório)</span>}</td>
                       <td>
-                        <span className={`etiqueta ${m.ativo === false ? 'etiqueta--tranquilo' : 'etiqueta--ok'}`}>{m.ativo === false ? 'Desabilitado' : 'Ativo'}</span>
+                        <span className={`etiqueta ${m.ativo === false ? 'etiqueta--tranquilo' : 'etiqueta--ok'}`}>
+                          {m.ativo === false ? 'Desabilitado' : 'Ativo'}
+                        </span>
                       </td>
                       <td className="cad-tabela__acoes" onClick={(e) => e.stopPropagation()}>
                         {permissoes.editar && (

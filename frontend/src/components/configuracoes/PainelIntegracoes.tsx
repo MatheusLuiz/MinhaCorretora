@@ -79,7 +79,14 @@ function TesteIntegracao({ integracao, aoFechar }: { integracao: Registro; aoFec
   const ok = resultado && resultado.status !== null && resultado.status < 400 && !resultado.erro;
 
   return (
-    <Modal aberto aoFechar={aoFechar} titulo={`Testar — ${String(integracao.nome)}`} descricao={`${tipo} · ${String(integracao.base_url)}`} tamanho="largo" alturaFixa>
+    <Modal
+      aberto
+      aoFechar={aoFechar}
+      titulo={`Testar — ${String(integracao.nome)}`}
+      descricao={`${tipo} · ${String(integracao.base_url)}`}
+      tamanho="largo"
+      alturaFixa
+    >
       <div className="modal__conteudo teste-api">
         <form className="teste-api__form" onSubmit={(e) => void testar(e)}>
           {seguradora ? (
@@ -187,13 +194,18 @@ export function PainelTesteConsultas(): React.JSX.Element {
 
   const exemplos = { cep: '80020-100', cpf: '529.982.247-25', cnpj: '11.222.333/0001-81' };
   const fonte = resultado?.dados.fonte as string | undefined;
-  const rotuloFonte: Record<string, string> = { base: 'banco do sistema', cache: 'consulta guardada (cache)', api: 'API externa (agora)', local: 'só conferência local' };
+  const rotuloFonte: Record<string, string> = {
+    base: 'banco do sistema',
+    cache: 'consulta guardada (cache)',
+    api: 'API externa (agora)',
+    local: 'só conferência local',
+  };
 
   return (
     <div className="cad">
       <p className="texto-discreto teste-api__aviso">
-        Mesma consulta que o sistema faz no cadastro: CEP procura no banco e, se a variável estiver ligada, nas APIs (e cadastra); CPF/CNPJ conferem os
-        dígitos, depois o cache e, se ligado, as APIs.
+        Mesma consulta que o sistema faz no cadastro: CEP procura no banco e, se a variável estiver ligada, nas APIs (e cadastra); CPF/CNPJ conferem os dígitos,
+        depois o cache e, se ligado, as APIs.
       </p>
       <form className="teste-api__form" onSubmit={(e) => void consultar(e)}>
         <select

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 
 import { api } from '@/lib/api-cliente';
+import { formatarData } from '@/lib/formatos';
 
 /** Rótulos e cores comuns de atendimentos e sinistros (menu Atendimentos e ficha do cliente). */
 
@@ -32,13 +33,7 @@ export interface ProdutoAtivo {
   fim: string;
 }
 
-export const rotuloProduto = (p: ProdutoAtivo) =>
-  `${p.ramo} · ${p.seguradora}${p.numero ? ` · nº ${p.numero}` : ''} · até ${p.fim.split('-').reverse().join('/')}`;
-
-export const dataHora = (iso: string) => {
-  const d = new Date(iso);
-  return `${d.toLocaleDateString('pt-BR')} ${d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}`;
-};
+export const rotuloProduto = (p: ProdutoAtivo) => `${p.ramo} · ${p.seguradora}${p.numero ? ` · nº ${p.numero}` : ''} · até ${formatarData(p.fim)}`;
 
 /** Listas cadastradas em Configurações › Atendimento (assuntos e tipos de sinistro ativos). */
 export interface OpcoesAtendimento {
@@ -64,6 +59,3 @@ export function useOpcoesAtendimento(): OpcoesAtendimento | null {
   }, []);
   return opcoes;
 }
-
-/** "2027-05-30" → "30/05/2027" */
-export const formatarFim = (iso: string) => iso.split('-').reverse().join('/');

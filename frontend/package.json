@@ -8,7 +8,9 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "typecheck": "next typegen && tsc --noEmit"
+    "typecheck": "next typegen && tsc --noEmit",
+    "test": "tsx --test \"test/unit/*.test.ts\"",
+    "test:telas": "playwright test"
   },
   "dependencies": {
     "better-auth": "1.7.18",
@@ -18,12 +20,14 @@
     "server-only": "0.0.1"
   },
   "devDependencies": {
+    "@playwright/test": "1.65.1",
     "@types/node": "^20",
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "dotenv": "18.0.9",
     "eslint": "^9",
     "eslint-config-next": "16.4.5",
+    "tsx": "4.23.15",
     "typescript": "5.9.3"
   }
 }

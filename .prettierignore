@@ -1,0 +1,10 @@
+# Só o código TypeScript/CSS é formatado (npm run formatar).
+node_modules
+**/generated
+frontend/.next*
+db/backup
+db/prisma/migrations
+*.md
+*.json
+*.sql
+*.mjs

@@ -1,6 +1,7 @@
 /** Espelho do que o backend devolve em GET /api/cadastros/:recurso/definicao. */
 
-export type TipoCampo = 'texto' | 'texto_longo' | 'numero' | 'booleano' | 'selecao' | 'multisselecao' | 'referencia' | 'cnpj' | 'cpf' | 'cep' | 'url' | 'data' | 'detalhe_ligacao';
+export type TipoCampo =
+  'texto' | 'texto_longo' | 'numero' | 'booleano' | 'selecao' | 'multisselecao' | 'referencia' | 'cnpj' | 'cpf' | 'cep' | 'url' | 'data' | 'detalhe_ligacao';
 
 /** Coluna de um campo detalhe_ligacao (ex.: comissão de cada ramo da seguradora). */
 export interface ColunaDetalhe {

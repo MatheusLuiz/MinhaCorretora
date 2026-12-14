@@ -18,11 +18,12 @@
 
 import { classeApolice, percentual, rotuloParcela, type Ficha, type ParcelaPaga } from '@/components/clientes/FichaCliente';
 import { formatarData, formatarMoeda } from '@/lib/formatos';
+import { Dado } from '@/components/Dado';
 
 type Apolice = Ficha['apolices'][number];
 
 const moeda = (v: number | null | undefined) => (v === null || v === undefined ? '—' : formatarMoeda(v));
-const ORIGENS: Record<string, string> = { quiver: 'Quiver', quiver_relatorio: 'Quiver', teleport: 'Teleport', sistema: 'Cadastrada no sistema' };
+const ORIGENS: Record<string, string> = { quiver: 'Quiver', quiver_relatorio: 'Quiver', teleport: 'Teleport', sistema: 'Cadastrada no sistema', extrato: 'Extrato da seguradora' };
 
 /** % da comissão: o do extrato ("extrato da seguradora (32%)"), o da cotação ou comissão ÷ prêmio. */
 export function percentualComissao(a: Apolice): number | null {
@@ -42,15 +43,6 @@ export function saldoComissao(a: Apolice, parcelas: ParcelaPaga[] | null) {
 }
 
 /** Par rótulo/valor; some quando não há valor (nada de "não informado" repetido). */
-function Dado({ rotulo, valor }: { rotulo: string; valor: React.ReactNode }) {
-  if (valor === null || valor === undefined || valor === '') return null;
-  return (
-    <div className="apolice-det__dado">
-      <dt>{rotulo}</dt>
-      <dd>{valor}</dd>
-    </div>
-  );
-}
 
 function Numero({ rotulo, valor, destaque = false, nota }: { rotulo: string; valor: React.ReactNode; destaque?: boolean; nota?: string }) {
   return (
@@ -85,7 +77,11 @@ export function DetalheApolice({ apolice: a, parcelas }: { apolice: Apolice; par
       {/* Comissão em números, a primeira coisa que se procura */}
       <div className="apolice-det__numeros">
         <Numero rotulo="Prêmio líquido" valor={moeda(a.premioLiquido)} nota={a.premioTotal !== null ? `total ${moeda(a.premioTotal)}` : undefined} />
-        <Numero rotulo="% comissão" valor={pct === null ? '—' : percentual(pct)} nota={pct === null ? 'ainda sem extrato' : a.cotacao?.comissaoPercentual != null && !a.comissaoOrigem ? 'da cotação' : 'do extrato'} />
+        <Numero
+          rotulo="% comissão"
+          valor={pct === null ? '—' : percentual(pct)}
+          nota={pct === null ? 'ainda sem extrato' : a.cotacao?.comissaoPercentual != null && !a.comissaoOrigem ? 'da cotação' : 'do extrato'}
+        />
         <Numero rotulo="Comissão prevista" valor={moeda(a.comissao)} />
         <Numero rotulo="Recebida" valor={moeda(recebida)} nota={`${pagas.length} parcela${pagas.length === 1 ? '' : 's'}`} />
         <Numero rotulo="A receber" valor={aReceber === null ? '—' : moeda(aReceber)} destaque={!!aReceber} />
@@ -93,41 +89,65 @@ export function DetalheApolice({ apolice: a, parcelas }: { apolice: Apolice; par
 
       <div className="apolice-det__colunas">
         <dl className="apolice-det__lista">
-          <Dado rotulo="Emitida em" valor={a.emitida ? formatarData(a.emitida) : null} />
-          <Dado rotulo="Renovação de" valor={a.renovaDe ? `${a.renovaDe.numero ?? 'sem número'} (${a.renovaDe.seguradora})` : null} />
-          <Dado rotulo="Grupo" valor={[a.grupo, a.canal !== a.grupo ? a.canal : null, a.local].filter(Boolean).join(' · ')} />
-          <Dado rotulo="Produtor" valor={a.fechamento} />
+          <Dado classe="apolice-det__dado" rotulo="Emitida em" valor={a.emitida ? formatarData(a.emitida) : null} />
+          <Dado
+            classe="apolice-det__dado"
+            rotulo="Renovação de"
+            valor={a.renovaDe ? `${a.renovaDe.numero ?? 'sem número'} (${a.renovaDe.seguradora})` : null}
+          />
+          <Dado classe="apolice-det__dado" rotulo="Grupo" valor={[a.grupo, a.canal !== a.grupo ? a.canal : null, a.local].filter(Boolean).join(' · ')} />
+          <Dado classe="apolice-det__dado" rotulo="Produtor" valor={a.fechamento} />
           <Dado
             rotulo="Origem"
             valor={`${ORIGENS[a.origem] ?? a.origem}${a.idOrigem ? ` · doc. ${a.idOrigem}` : ''}${a.viaTeleport ? ' · via Teleport' : ''}`}
           />
-          <Dado rotulo="Cadastrada" valor={`${formatarData(a.cadastradaEm.slice(0, 10))}${a.cadastradaPor ? ` · ${a.cadastradaPor}` : ''}`} />
+          <Dado
+            classe="apolice-det__dado"
+            rotulo="Cadastrada"
+            valor={`${formatarData(a.cadastradaEm.slice(0, 10))}${a.cadastradaPor ? ` · ${a.cadastradaPor}` : ''}`}
+          />
         </dl>
         <dl className="apolice-det__lista">
           {temParcelamento ? (
             <>
-              <Dado rotulo="Parcelamento" valor={qtdParcelas === null ? null : qtdParcelas === 1 ? 'à vista' : `${qtdParcelas}x`} />
-              <Dado rotulo="Forma de pagto" valor={pp?.forma} />
-              <Dado rotulo="1ª parcela vence" valor={pp?.vencimento ? formatarData(pp.vencimento) : null} />
+              <Dado classe="apolice-det__dado" rotulo="Parcelamento" valor={qtdParcelas === null ? null : qtdParcelas === 1 ? 'à vista' : `${qtdParcelas}x`} />
+              <Dado classe="apolice-det__dado" rotulo="Forma de pagto" valor={pp?.forma} />
+              <Dado classe="apolice-det__dado" rotulo="1ª parcela vence" valor={pp?.vencimento ? formatarData(pp.vencimento) : null} />
               <Dado
                 rotulo="1º pagamento"
                 valor={
                   pp ? (
-                    <span className={`etiqueta ${pp.status === 'paga' ? 'etiqueta--ok' : pp.status === 'cancelada' ? 'etiqueta--tranquilo' : 'etiqueta--atencao'}`}>{pp.status}</span>
+                    <span
+                      className={`etiqueta ${pp.status === 'paga' ? 'etiqueta--ok' : pp.status === 'cancelada' ? 'etiqueta--tranquilo' : 'etiqueta--atencao'}`}
+                    >
+                      {pp.status}
+                    </span>
                   ) : null
                 }
               />
             </>
           ) : (
-            <Dado rotulo="Parcelamento" valor={<span className="texto-discreto">não veio do Quiver para esta apólice</span>} />
+            <Dado classe="apolice-det__dado" rotulo="Parcelamento" valor={<span className="texto-discreto">não veio do Quiver para esta apólice</span>} />
           )}
           {a.cotacao && (
             <>
-              <Dado rotulo="Co-corretor" valor={a.cotacao.cocorretorPercentual === null ? null : percentual(a.cotacao.cocorretorPercentual)} />
-              <Dado rotulo="Agenciamento" valor={a.cotacao.agenciamentoPercentual === null ? null : percentual(a.cotacao.agenciamentoPercentual)} />
-              <Dado rotulo="Recebimento" valor={a.cotacao.formaRecebimento} />
-              <Dado rotulo="Franquia" valor={a.cotacao.franquia === null ? null : moeda(a.cotacao.franquia)} />
-              <Dado rotulo="Imp. segurada" valor={a.cotacao.importanciaSegurada === null ? null : moeda(a.cotacao.importanciaSegurada)} />
+              <Dado
+                classe="apolice-det__dado"
+                rotulo="Co-corretor"
+                valor={a.cotacao.cocorretorPercentual === null ? null : percentual(a.cotacao.cocorretorPercentual)}
+              />
+              <Dado
+                classe="apolice-det__dado"
+                rotulo="Agenciamento"
+                valor={a.cotacao.agenciamentoPercentual === null ? null : percentual(a.cotacao.agenciamentoPercentual)}
+              />
+              <Dado classe="apolice-det__dado" rotulo="Recebimento" valor={a.cotacao.formaRecebimento} />
+              <Dado classe="apolice-det__dado" rotulo="Franquia" valor={a.cotacao.franquia === null ? null : moeda(a.cotacao.franquia)} />
+              <Dado
+                classe="apolice-det__dado"
+                rotulo="Imp. segurada"
+                valor={a.cotacao.importanciaSegurada === null ? null : moeda(a.cotacao.importanciaSegurada)}
+              />
             </>
           )}
         </dl>
@@ -175,9 +195,7 @@ export function DetalheApolice({ apolice: a, parcelas }: { apolice: Apolice; par
 /** Apólices ativas/pendentes com comissão a receber (ou sem % ainda) e 1º pagamento em aberto. */
 export function pendentesDoCliente(ficha: Ficha | null, parcelas: ParcelaPaga[] | null) {
   const ativas = (ficha?.apolices ?? []).filter((a) => a.efeito !== 'encerrada');
-  const comissao = ativas
-    .map((a) => ({ a, ...saldoComissao(a, parcelas) }))
-    .filter((x) => x.aReceber === null || x.aReceber > 0);
+  const comissao = ativas.map((a) => ({ a, ...saldoComissao(a, parcelas) })).filter((x) => x.aReceber === null || x.aReceber > 0);
   const primeiroPagamento = (ficha?.apolices ?? []).filter((a) => a.primeiraParcela?.status === 'pendente');
   return { comissao, primeiroPagamento };
 }
@@ -199,8 +217,7 @@ export function SecaoPendentes({
       <div className="cliente__secao">
         <div className="cliente__secao-cabeca">
           <h3 className="cliente__secao-titulo">
-            Comissão a receber{' '}
-            {comissao.length > 0 && <span className="texto-discreto ficha__resumo">{formatarMoeda(total)} nos seguros ativos</span>}
+            Comissão a receber {comissao.length > 0 && <span className="texto-discreto ficha__resumo">{formatarMoeda(total)} nos seguros ativos</span>}
           </h3>
         </div>
         {comissao.length === 0 ? (
@@ -250,7 +267,9 @@ export function SecaoPendentes({
           </div>
         )}
         {comissao.some((x) => x.aReceber === null) && (
-          <p className="apolice-det__nota">&quot;sem %&quot;: a apólice ainda não apareceu em nenhum extrato de comissão importado, então não há % nem comissão prevista.</p>
+          <p className="apolice-det__nota">
+            &quot;sem %&quot;: a apólice ainda não apareceu em nenhum extrato de comissão importado, então não há % nem comissão prevista.
+          </p>
         )}
       </div>
 
@@ -273,7 +292,13 @@ export function SecaoPendentes({
               </thead>
               <tbody>
                 {primeiroPagamento.map((a) => (
-                  <tr key={a.id} className="ficha__linha-clicavel" tabIndex={0} onClick={() => aoAbrir(a.id)} onKeyDown={(e) => e.key === 'Enter' && aoAbrir(a.id)}>
+                  <tr
+                    key={a.id}
+                    className="ficha__linha-clicavel"
+                    tabIndex={0}
+                    onClick={() => aoAbrir(a.id)}
+                    onKeyDown={(e) => e.key === 'Enter' && aoAbrir(a.id)}
+                  >
                     <td>
                       <span className="doc">{a.numero ?? 'sem número'}</span>
                       <small className="ficha__sub">

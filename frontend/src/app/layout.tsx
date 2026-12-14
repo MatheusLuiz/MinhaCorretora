@@ -7,7 +7,16 @@ import '@/styles/painel.css';
 import '@/styles/menu-usuario.css';
 import '@/styles/modal.css';
 import '@/styles/cadastros.css';
-import '@/styles/clientes.css';
+import '@/styles/importacao.css';
+import '@/styles/clientes-cadastro.css';
+import '@/styles/clientes-lista.css';
+import '@/styles/cotacao-valores.css';
+import '@/styles/cotacoes-lista.css';
+import '@/styles/cotacoes-quadro.css';
+import '@/styles/cotacao-detalhe.css';
+import '@/styles/clientes-ficha.css';
+import '@/styles/pendencias.css';
+import '@/styles/clientes-ficha-detalhe.css';
 
 export const metadata: Metadata = {
   title: 'MinhaCorretora',

@@ -192,7 +192,10 @@ export default function PrimeiroPagamento(): React.JSX.Element {
                       <div className="kanban__topo">
                         <span className="kanban__ramo">{p.apolice.ramo}</span>
                         {p.status === 'pendente' ? (
-                          <span className={`kanban__prazo${pz.urgente ? ' kanban__prazo--urgente' : ''}`} title={`Vencimento da 1ª parcela: ${formatarData(p.vencimento) || '—'}`}>
+                          <span
+                            className={`kanban__prazo${pz.urgente ? ' kanban__prazo--urgente' : ''}`}
+                            title={`Vencimento da 1ª parcela: ${formatarData(p.vencimento) || '—'}`}
+                          >
                             {pz.texto}
                           </span>
                         ) : (
@@ -227,7 +230,11 @@ export default function PrimeiroPagamento(): React.JSX.Element {
                               <button type="button" onClick={() => void mudar(p, 'paga')}>
                                 Paga
                               </button>
-                              <button type="button" onClick={() => void mudar(p, 'cancelada')} title="Não vai ser paga (apólice cancelada, cliente desistiu…): sai do quadro">
+                              <button
+                                type="button"
+                                onClick={() => void mudar(p, 'cancelada')}
+                                title="Não vai ser paga (apólice cancelada, cliente desistiu…): sai do quadro"
+                              >
                                 Cancelar
                               </button>
                             </>

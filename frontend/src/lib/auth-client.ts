@@ -1,4 +1,4 @@
-import { createAuthClient } from "better-auth/react";
+import { createAuthClient } from 'better-auth/react';
 
 /**
  * Cliente do Better Auth para os componentes (login, logout, sessão).

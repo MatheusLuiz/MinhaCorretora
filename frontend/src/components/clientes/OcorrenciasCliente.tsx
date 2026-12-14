@@ -7,6 +7,7 @@
  */
 import { useState } from 'react';
 import { api, mensagemDeErro } from '@/lib/api-cliente';
+import { formatarData, hojeIso } from '@/lib/formatos';
 
 export interface Ocorrencia {
   id: number;
@@ -31,17 +32,22 @@ export interface Marcacoes {
   ocorrencias: Ocorrencia[];
 }
 
-const hoje = () => new Date().toLocaleDateString('sv-SE');
-const dataBr = (d: string) => d.split('-').reverse().join('/');
-
 /** Faixa de destaque no topo da janela do cliente. */
 export function DestaqueCliente({ m, aoVerOcorrencias }: { m: Marcacoes; aoVerOcorrencias: () => void }): React.JSX.Element | null {
   if (!m.vip && !m.diretoria && !m.semVenda && !m.especial) return null;
   return (
     <div className="marcas" role="note" aria-label="Marcações do cliente">
       {m.diretoria && <span className="marca marca--diretoria">Diretoria · {m.grupo}</span>}
-      {m.vip && <span className="marca marca--vip" title={m.grupoDescricao ?? undefined}>VIP · fora da lista da Porto Atendimento</span>}
-      {m.semVenda && <span className="marca marca--credi" title={m.grupoDescricao ?? undefined}>Credi · não vender outros seguros/serviços</span>}
+      {m.vip && (
+        <span className="marca marca--vip" title={m.grupoDescricao ?? undefined}>
+          VIP · fora da lista da Porto Atendimento
+        </span>
+      )}
+      {m.semVenda && (
+        <span className="marca marca--credi" title={m.grupoDescricao ?? undefined}>
+          Credi · não vender outros seguros/serviços
+        </span>
+      )}
       {m.especial && (
         <button type="button" className="marca marca--especial" onClick={aoVerOcorrencias} title={`Motivo: ${m.especialMotivo ?? ''} (ver no histórico)`}>
           Especial
@@ -65,7 +71,12 @@ export function OcorrenciasCliente({
   aoMudar: (m: Marcacoes) => void;
   podeEditar?: boolean;
 }): React.JSX.Element {
-  const [nova, setNova] = useState<{ aberta: boolean; data: string; apoliceId: string; descricao: string }>({ aberta: false, data: hoje(), apoliceId: '', descricao: '' });
+  const [nova, setNova] = useState<{ aberta: boolean; data: string; apoliceId: string; descricao: string }>({
+    aberta: false,
+    data: hojeIso(),
+    apoliceId: '',
+    descricao: '',
+  });
   const [erro, setErro] = useState<string | null>(null);
   const [ocupado, setOcupado] = useState(false);
 
@@ -80,7 +91,7 @@ export function OcorrenciasCliente({
           corpo: { data: nova.data, descricao: nova.descricao, apoliceId: nova.apoliceId ? Number(nova.apoliceId) : null },
         }),
       );
-      setNova({ aberta: false, data: hoje(), apoliceId: '', descricao: '' });
+      setNova({ aberta: false, data: hojeIso(), apoliceId: '', descricao: '' });
     } catch (e) {
       setErro(mensagemDeErro(e));
     } finally {
@@ -103,22 +114,28 @@ export function OcorrenciasCliente({
   return (
     <div className="cliente__secao ocorrencias" id={`ocorrencias-${clienteId}`}>
       <div className="cliente__secao-cabeca">
-        <h3 className="cliente__secao-titulo">
-          Ocorrências
-        </h3>
+        <h3 className="cliente__secao-titulo">Ocorrências</h3>
         {podeEditar && !nova.aberta && (
           <button type="button" className="cot__link" onClick={() => setNova((n) => ({ ...n, aberta: true }))}>
             + Ocorrência
           </button>
         )}
       </div>
-      <p className="texto-discreto ocorrencias__ajuda">Problema com o cliente (pela seguradora ou não). Para marcar o cliente como Especial, use "Cliente especial" na Identificação (com o motivo).</p>
+      <p className="texto-discreto ocorrencias__ajuda">
+        Problema com o cliente (pela seguradora ou não). Para marcar o cliente como Especial, use &quot;Cliente especial&quot; na Identificação (com o motivo).
+      </p>
 
       {nova.aberta && (
         <div className="ocorrencias__nova">
           <div className="cad-campo">
             <label htmlFor={`oc-data-${clienteId}`}>Data</label>
-            <input id={`oc-data-${clienteId}`} type="date" value={nova.data} max={hoje()} onChange={(e) => setNova((n) => ({ ...n, data: e.target.value }))} />
+            <input
+              id={`oc-data-${clienteId}`}
+              type="date"
+              value={nova.data}
+              max={hojeIso()}
+              onChange={(e) => setNova((n) => ({ ...n, data: e.target.value }))}
+            />
           </div>
           <div className="cad-campo">
             <label htmlFor={`oc-apolice-${clienteId}`}>Apólice (opcional)</label>
@@ -133,10 +150,16 @@ export function OcorrenciasCliente({
           </div>
           <div className="cad-campo ocorrencias__descricao">
             <label htmlFor={`oc-desc-${clienteId}`}>O que aconteceu</label>
-            <textarea id={`oc-desc-${clienteId}`} rows={2} maxLength={2000} value={nova.descricao} onChange={(e) => setNova((n) => ({ ...n, descricao: e.target.value }))} />
+            <textarea
+              id={`oc-desc-${clienteId}`}
+              rows={2}
+              maxLength={2000}
+              value={nova.descricao}
+              onChange={(e) => setNova((n) => ({ ...n, descricao: e.target.value }))}
+            />
           </div>
           <div className="ocorrencias__acoes">
-            <button type="button" className="botao botao--discreto" onClick={() => setNova({ aberta: false, data: hoje(), apoliceId: '', descricao: '' })}>
+            <button type="button" className="botao botao--discreto" onClick={() => setNova({ aberta: false, data: hojeIso(), apoliceId: '', descricao: '' })}>
               Cancelar
             </button>
             <button type="button" className="botao botao--primario" disabled={ocupado} onClick={() => void registrar()}>
@@ -159,7 +182,7 @@ export function OcorrenciasCliente({
           {m.ocorrencias.map((o) => (
             <li key={o.id} className={`ocorrencias__item${o.ativo ? '' : ' ocorrencias__item--encerrada'}`}>
               <div className="ocorrencias__topo">
-                <strong>{dataBr(o.data)}</strong>
+                <strong>{formatarData(o.data)}</strong>
                 {o.apolice && <small>apólice {o.apolice}</small>}
                 <span className={`etiqueta ${o.ativo ? 'etiqueta--critico' : 'etiqueta--tranquilo'}`}>{o.ativo ? 'Ativa' : 'Encerrada'}</span>
                 {podeEditar && (

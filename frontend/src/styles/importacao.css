@@ -1,0 +1,538 @@
+/* ─────────── Importação de dados (Configurações › Importação, 11/11/2026) ─────────── */
+
+.importacao h3 {
+  margin: 0 0 0.5rem;
+  font-size: 0.9375rem;
+}
+
+.importacao__envio {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.importacao__arquivos {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+}
+
+.importacao__arquivo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  font-size: 0.875rem;
+}
+
+.importacao__arquivo--erro {
+  border-color: var(--danger);
+}
+
+.importacao__arquivo--erro .texto-discreto:last-child {
+  color: var(--danger);
+}
+
+.importacao__arquivos {
+  margin: 0.5rem 0 0;
+  font-size: 0.875rem;
+}
+
+.importacao__relatorio {
+  max-height: 16rem;
+  overflow: auto;
+  margin: 0.5rem 0 0;
+  padding: 0.625rem 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg);
+  color: var(--text);
+  font-size: 0.75rem;
+  line-height: 1.4;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.importacao details summary {
+  cursor: pointer;
+  font-size: 0.875rem;
+  color: var(--accent);
+}
+
+/* Modelo usado (histórico e janelas): Quiver / Teleport — 16/11/2026 */
+.importacao__modelos {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+}
+
+.importacao__modelo {
+  display: inline-block;
+  padding: 0.0625rem 0.5rem;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--accent) 40%, transparent);
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+  color: var(--text);
+  font-size: 0.75rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.importacao__modelo--teleport {
+  border-color: color-mix(in srgb, var(--bom, #1a7f37) 45%, transparent);
+  background: color-mix(in srgb, var(--bom, #1a7f37) 12%, transparent);
+}
+
+/* Janela do sistema de importação (abas Dados / Modelos; 16/11/2026): mesma altura nas duas abas */
+.importacao-sistema {
+  min-height: 21rem;
+}
+
+.importacao-sistema__modelos .cad-acoes-form {
+  margin-top: 0.75rem;
+}
+
+/* Como tirar o relatório do modelo escolhido (16/11/2026) */
+.importacao__instrucoes {
+  margin: 0;
+  font-size: 0.8125rem;
+}
+
+/* Relatório que não foi enviado agora: o último importado do mês, usado para casar (16/11/2026) */
+.importacao__ja-importado {
+  margin-left: 0.5rem;
+  color: var(--text-muted);
+  font-size: 0.75rem;
+}
+
+/* Janelas de andamento e de fim da importação */
+.importacao__janela {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.importacao__janela details summary {
+  cursor: pointer;
+  font-size: 0.875rem;
+  color: var(--accent);
+}
+
+.importacao__lista-modal {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+  font-size: 0.875rem;
+}
+
+.importacao__lista-modal li {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+.importacao__lista-nome {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.importacao__etapa {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+}
+
+.importacao__etapa-texto {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.75rem;
+  font-size: 0.875rem;
+}
+
+.importacao__barra {
+  position: relative;
+  height: 0.5rem;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--text-muted) 20%, transparent);
+  overflow: hidden;
+}
+
+.importacao__barra > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--accent);
+  transition: width 0.4s ease;
+}
+
+/* Etapa sem contagem (lendo arquivos): faixa correndo */
+.importacao__barra--indeterminada > span {
+  width: 35%;
+  animation: importacao-faixa 1.4s ease-in-out infinite;
+}
+
+@keyframes importacao-faixa {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(290%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .importacao__barra--indeterminada > span {
+    animation: none;
+    width: 100%;
+    opacity: 0.4;
+  }
+}
+
+/* Importação, históricos paginados (01/12/2026): uma tela só, 5 linhas por página, navegação por todas as páginas. */
+.importacao__aba {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+  min-width: 0;
+}
+
+.importacao__aba .importacao__titulo {
+  margin: 0;
+}
+
+.importacao__tabela th,
+.importacao__tabela td {
+  padding-top: 0.3rem;
+  padding-bottom: 0.3rem;
+}
+
+.importacao__nowrap {
+  white-space: nowrap;
+}
+
+.importacao__arquivo-cel {
+  white-space: nowrap;
+}
+
+/* Nome comprido (ex.: PRO1hjtzdi…(Sheet1).csv do Teleport) corta com reticências: célula de tabela
+   ignora max-width, então o corte é no conteúdo. O nome inteiro fica no title (mouse em cima). */
+.importacao__arquivo-cel > * {
+  display: inline-block;
+  max-width: 17rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  vertical-align: bottom;
+}
+
+.importacao__paginas {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.importacao__pag {
+  min-width: 1.875rem;
+  height: 1.875rem;
+  padding: 0 0.45rem;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.8125rem;
+  cursor: pointer;
+}
+
+.importacao__pag:hover:not(:disabled) {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.importacao__pag:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.importacao__pag--atual,
+.importacao__pag--atual:hover:not(:disabled) {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: #fff;
+  font-weight: 600;
+}
+
+.importacao__pag-reticencias {
+  padding: 0 0.15rem;
+  color: var(--text-muted);
+}
+
+/* Relatório de comissão no histórico único (01/12/2026): etiqueta com o nome da seguradora. */
+.importacao__modelo--comissao {
+  border-color: color-mix(in srgb, var(--atencao, #e0a33a) 45%, transparent);
+  background: color-mix(in srgb, var(--atencao, #e0a33a) 12%, transparent);
+}
+
+/* Janela única da importação (01/12/2026): lendo → prévia (Cancelar / Importar) → andamento → fim. */
+.importacao__rodando {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0.25rem 0.375rem 0.25rem 0.75rem;
+  font-size: 0.8125rem;
+}
+
+.importacao__arquivos--janela {
+  max-height: 14rem;
+  overflow: auto;
+}
+
+.importacao__arquivo-info {
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+  min-width: 0;
+}
+
+.importacao__arquivo-info > * {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.importacao__acoes {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.5rem;
+}
+
+.importacao__mais,
+.importacao__contagem {
+  margin-right: auto;
+}
+
+.importacao__manter {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.importacao__limpar {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  font-size: 0.75rem;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.importacao__limpar:hover {
+  text-decoration: underline;
+}
+
+/* Funil no cabeçalho (estilo Excel, 01/12/2026): ícone no fim do título; o menu abre em posição fixa. */
+.filtro-col {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  white-space: nowrap;
+}
+
+.filtro-col__seta {
+  color: var(--accent);
+  font-size: 0.75rem;
+}
+
+.filtro-col__botao {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.375rem;
+  height: 1.375rem;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+  opacity: 0.6;
+}
+
+.filtro-col__botao:hover,
+.filtro-col__botao--aberto {
+  opacity: 1;
+  border-color: var(--border);
+  background: var(--surface);
+  color: var(--text);
+}
+
+.filtro-col__botao--ativo {
+  opacity: 1;
+  color: var(--accent);
+}
+
+.filtro-col__menu {
+  position: fixed;
+  z-index: 60;
+  display: flex;
+  flex-direction: column;
+  padding: 0.375rem;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  box-shadow: 0 12px 32px rgb(0 0 0 / 35%);
+  color: var(--text);
+  font-size: 0.8125rem;
+  font-weight: 400;
+  text-transform: none;
+  letter-spacing: 0;
+  text-align: left;
+  white-space: normal;
+}
+
+.filtro-col__opcao {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.375rem 0.5rem;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.filtro-col__opcao:hover {
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+}
+
+.filtro-col__opcao--ativa {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.filtro-col__titulo {
+  margin: 0.375rem 0 0;
+  padding: 0.375rem 0.5rem 0.25rem;
+  border-top: 1px solid var(--border);
+  color: var(--text-muted);
+  font-size: 0.6875rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.filtro-col__corpo {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+  padding: 0 0.5rem 0.375rem;
+}
+
+.filtro-col__campo {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  color: var(--text-muted);
+  font-size: 0.75rem;
+}
+
+.filtro-col__campo input,
+.filtro-col__busca {
+  width: 100%;
+  padding: 0.3rem 0.45rem;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.8125rem;
+  color-scheme: light dark;
+}
+
+.filtro-col__lista {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.filtro-col__itens {
+  display: flex;
+  flex-direction: column;
+  max-height: 11rem;
+  overflow: auto;
+}
+
+.filtro-col__item {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.2rem 0.125rem;
+  cursor: pointer;
+}
+
+.filtro-col__item span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.filtro-col__item--todos {
+  border-bottom: 1px solid var(--border);
+  padding-bottom: 0.3rem;
+  font-weight: 600;
+}
+
+.filtro-col__limpar {
+  margin-top: 0.25rem;
+  padding: 0.375rem 0.5rem;
+  border: 0;
+  border-top: 1px solid var(--border);
+  background: transparent;
+  color: var(--critico, #ef4444);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.importacao__aba > .importacao__limpar {
+  align-self: flex-start;
+}
+
+/* Formato do arquivo do modelo escolhido (03/12/2026): etiquetas com as extensões aceitas, descrição e onde baixar. */
+.importacao__formato {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  margin-top: 0.5rem;
+}
+.importacao__formato p {
+  margin: 0;
+  font-size: 0.8125rem;
+}
+.importacao__ext {
+  margin-right: 0.25rem;
+  color: var(--marca-azul);
+}

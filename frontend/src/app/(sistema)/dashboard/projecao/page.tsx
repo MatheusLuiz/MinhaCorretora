@@ -4,10 +4,10 @@ import { useEffect, useState } from 'react';
 
 import { CabecalhoPainel } from '@/components/Titulo';
 import { api, mensagemDeErro } from '@/lib/api-cliente';
-import { formatarInteiro, formatarMoeda } from '@/lib/formatos';
+import { formatarInteiro, formatarMoeda, MESES_CURTOS, formatarPercentual, mesAno, nomeCiclo, emOrdemAlfabetica } from '@/lib/formatos';
 
 /**
- * Dashboard de PROJEÇÃO DE RENOVAÇÃO (usuário, 12/11/2026). Ciclo da corretora = dezembro a novembro.
+ * Dashboard de PROJEÇÃO DE RENOVAÇÃO (usuário, 12/11/2026). ciclo da corretora = dezembro a novembro.
  * Tudo o que foi produzido no ciclo anterior (seguro novo, prospecção e renovação; sem canceladas e
  * sem cartões) vira 100% projeção de renovação no ciclo, no mesmo mês + 1 ano. Renovado = apólices
  * do ciclo com tipo Renovação (o tipo vem do Quiver). Regra da casa: 3 números + UMA tabela "Ver por",
@@ -32,16 +32,6 @@ interface Resposta {
   opcoesVerPor: { valor: string; rotulo: string }[];
   linhas: Linha[];
 }
-
-const MESES = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
-const MESES_CURTOS = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
-
-/** "2026-12" → "Dezembro/2026" */
-const nomeMes = (aaaamm: string) => `${MESES[Number(aaaamm.slice(5, 7)) - 1]}/${aaaamm.slice(0, 4)}`;
-/** Ciclo 2027 → "Dez/2026 – Nov/2027" */
-const nomeCiclo = (c: number) => `Dez/${c - 1} – Nov/${c}`;
-/** "12,3%" */
-const pct = (parte: number, total: number) => (total ? `${((parte / total) * 100).toFixed(1).replace('.', ',')}%` : '—');
 
 export default function DashboardProjecao(): React.JSX.Element {
   const [ciclo, setCiclo] = useState('');
@@ -103,7 +93,13 @@ export default function DashboardProjecao(): React.JSX.Element {
           ))}
         </select>
       </label>
-      <button type="button" className="botao botao--discreto" onClick={() => exportar()} disabled={!n?.projetado} title="Baixar em Excel todas as apólices a renovar do ciclo">
+      <button
+        type="button"
+        className="botao botao--discreto"
+        onClick={() => exportar()}
+        disabled={!n?.projetado}
+        title="Baixar em Excel todas as apólices a renovar do ciclo"
+      >
         Exportar Excel
       </button>
     </div>
@@ -137,7 +133,7 @@ export default function DashboardProjecao(): React.JSX.Element {
         </div>
         <div className="numero">
           <span className="numero__rotulo">Atingido</span>
-          <strong className="numero__valor">{n ? (cicloFuturo ? '—' : pct(n.renovado, baseComparacao)) : '—'}</strong>
+          <strong className="numero__valor">{n ? (cicloFuturo ? '—' : formatarPercentual(n.renovado, baseComparacao)) : '—'}</strong>
           <span className="numero__nota">
             {!n ? '' : cicloFuturo ? 'o ciclo ainda não começou' : cicloEmCurso ? `do projetado até ${mesCurto}` : 'do projetado no ciclo'}
           </span>
@@ -150,7 +146,7 @@ export default function DashboardProjecao(): React.JSX.Element {
           <label className="ver-por">
             Ver por
             <select value={verPor} onChange={(e) => setVerPor(e.target.value)}>
-              {(dados?.opcoesVerPor ?? [{ valor: 'mes', rotulo: 'Mês' }]).map((o) => (
+              {emOrdemAlfabetica(dados?.opcoesVerPor ?? [{ valor: 'mes', rotulo: 'Mês' }], (o) => o.rotulo).map((o) => (
                 <option key={o.valor} value={o.valor}>
                   {o.rotulo}
                 </option>
@@ -191,9 +187,9 @@ export default function DashboardProjecao(): React.JSX.Element {
                     onKeyDown={(e) => {
                       if (e.key === 'Enter') exportar(l);
                     }}
-                    title={`Baixar em Excel as apólices a renovar de ${porMes ? nomeMes(l.chave) : l.rotulo}`}
+                    title={`Baixar em Excel as apólices a renovar de ${porMes ? mesAno(l.chave) : l.rotulo}`}
                   >
-                    <td className="dash-link">{porMes ? nomeMes(l.rotulo) : l.rotulo}</td>
+                    <td className="dash-link">{porMes ? mesAno(l.rotulo) : l.rotulo}</td>
                     <td className="tabela__num">{formatarInteiro(l.projetado)}</td>
                     <td className="tabela__num">{futuro ? '—' : formatarInteiro(l.renovado)}</td>
                     <td className="tabela__num">
@@ -201,7 +197,7 @@ export default function DashboardProjecao(): React.JSX.Element {
                         '—'
                       ) : (
                         <span className="barra-pct" style={{ '--pct': `${p}%` } as React.CSSProperties}>
-                          {pct(l.renovado, l.projetado)}
+                          {formatarPercentual(l.renovado, l.projetado)}
                         </span>
                       )}
                     </td>

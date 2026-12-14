@@ -47,7 +47,12 @@ export function FormularioLogin(): React.JSX.Element {
           ? 'E-mail ou senha inválidos.'
           : error.status === 403 && error.message
             ? error.message // ex.: "Usuário desabilitado. Procure o administrador do sistema."
-            : 'Não foi possível entrar. Verifique sua conexão.',
+            : error.status === 429
+              ? // Bloqueio por e-mail (mensagem do backend, em português) ou limite por IP do Better Auth (em inglês).
+                error.message?.startsWith('Muitas tentativas')
+                ? error.message
+                : 'Muitas tentativas de login. Aguarde um minuto e tente de novo.'
+              : 'Não foi possível entrar. Verifique sua conexão.',
       );
       setSenha('');
       return;

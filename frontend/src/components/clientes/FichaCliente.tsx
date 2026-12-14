@@ -17,19 +17,10 @@
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 
-import {
-  CANAIS,
-  classeStatus,
-  dataHora,
-  rotuloCanal,
-  rotuloProduto,
-  rotuloStatus,
-  useOpcoesAtendimento,
-  type ProdutoAtivo,
-} from '@/components/atendimentos/comum';
+import { CANAIS, classeStatus, rotuloCanal, rotuloProduto, rotuloStatus, useOpcoesAtendimento, type ProdutoAtivo } from '@/components/atendimentos/comum';
 
 import { api, mensagemDeErro } from '@/lib/api-cliente';
-import { formatarData, formatarMoeda } from '@/lib/formatos';
+import { formatarData, formatarDataHora, formatarMoeda } from '@/lib/formatos';
 
 export interface Ficha {
   apolices: {
@@ -89,7 +80,20 @@ export interface Ficha {
   }[];
   /** Apólices vigentes: o atendimento é sempre de um produto ativo. */
   produtosAtivos: ProdutoAtivo[];
-  cotacoes: { id: number; data: string | null; dataHora: string; status: string; ramo: string; tipo: string; responsavel: string; observacao: string }[];
+  cotacoes: {
+    id: number;
+    data: string | null;
+    dataHora: string;
+    status: string;
+    ramo: string;
+    tipo: string;
+    responsavel: string;
+    observacao: string;
+    /** Seguradoras cotadas, da mais barata para a mais cara */
+    seguradoras: { nome: string; premio: number | null; status: string }[];
+    /** Apólice(s) que saíram desta cotação */
+    apolices: { id: number; numero: string | null; seguradora: string; status: string; efeito: string }[];
+  }[];
   /** Quando, por quem e por que o cliente foi marcado Especial (11/11/2026) */
   especial: { dataHora: string; motivo: string; por: string | null } | null;
 }
@@ -213,6 +217,120 @@ export function AbaApolices({
                   <td className="tabela__num">{a.premioLiquido === null ? '—' : formatarMoeda(a.premioLiquido)}</td>
                 </tr>
               ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/**
+ * Seção COTAÇÕES da aba Seguros (usuário, 14/12/2026: "deve ter na aba de seguros a opção de cotações, para que
+ * possa ver quais cotações foram feitas no cliente e qual virou apólice"). Item "Cotações" no menu lateral.
+ */
+export function SecaoCotacoes({
+  ficha,
+  aoAbrir,
+  aoAbrirCotacao,
+}: {
+  ficha: Ficha | null;
+  aoAbrir: (apoliceId: number) => void;
+  /** Clique na cotação: abre o que foi feito nela (seguradoras, valores, situação). */
+  aoAbrirCotacao: (cotacaoId: number) => void;
+}): React.JSX.Element {
+  if (!ficha) return <p className="texto-discreto">Carregando…</p>;
+  const viraram = ficha.cotacoes.filter((c) => c.apolices.length).length;
+  return (
+    <div className="cliente__secao">
+      <div className="cliente__secao-cabeca">
+        <h3 className="cliente__secao-titulo">
+          Cotações{' '}
+          <span className="texto-discreto ficha__resumo">
+            {ficha.cotacoes.length} no total · {viraram} virou apólice
+          </span>
+        </h3>
+      </div>
+      {ficha.cotacoes.length === 0 ? (
+        <p className="texto-discreto">Nenhuma cotação feita no sistema para este cliente.</p>
+      ) : (
+        <div className="tabela-rolante ficha__tabela">
+          <table className="tabela ficha__seguros">
+            <thead>
+              <tr>
+                <th>Data · situação</th>
+                <th>Ramo · responsável</th>
+                <th>Seguradoras cotadas</th>
+                <th>Virou apólice</th>
+              </tr>
+            </thead>
+            <tbody>
+              {ficha.cotacoes.map((c) => {
+                const cotadas = c.seguradoras.filter((s) => s.premio !== null);
+                const melhor = cotadas[0];
+                return (
+                  <tr
+                    key={c.id}
+                    className="ficha__linha-clicavel"
+                    tabIndex={0}
+                    title="Ver o que foi feito na cotação"
+                    onClick={() => aoAbrirCotacao(c.id)}
+                    onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), aoAbrirCotacao(c.id))}
+                  >
+                    <td className="ficha__nowrap">
+                      {formatarData(c.data)}
+                      <small className="ficha__sub ficha__sub--status">
+                        <span
+                          className={`ficha__status ficha__status--${c.apolices.length || c.status === 'Fechada' ? 'ok' : c.status === 'Perdida' ? 'critico' : 'atencao'}`}
+                        >
+                          {c.status === 'Em andamento' ? 'Em cotação' : c.status}
+                        </span>
+                      </small>
+                    </td>
+                    <td>
+                      {c.ramo}
+                      <small className="ficha__sub">
+                        {c.tipo} · {c.responsavel}
+                      </small>
+                    </td>
+                    <td>
+                      {c.seguradoras.length === 0
+                        ? '—'
+                        : `${c.seguradoras.length} seguradora${c.seguradoras.length === 1 ? '' : 's'}${cotadas.length < c.seguradoras.length ? ` (${cotadas.length} com valor)` : ''}`}
+                      {melhor && (
+                        <small className="ficha__sub" title={cotadas.map((s) => `${s.nome}: ${formatarMoeda(s.premio!)}`).join('\n')}>
+                          melhor: {melhor.nome} · {formatarMoeda(melhor.premio!)}
+                        </small>
+                      )}
+                    </td>
+                    <td>
+                      {c.apolices.length === 0 ? (
+                        <span className="texto-discreto">não</span>
+                      ) : (
+                        c.apolices.map((a) => (
+                          <button
+                            key={a.id}
+                            type="button"
+                            className="ficha__link"
+                            title="Ver a apólice"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              aoAbrir(a.id);
+                            }}
+                          >
+                            <span className="doc">{a.numero ?? 'sem número'}</span>
+                            <small className="ficha__sub ficha__sub--status">
+                              <span className={`ficha__status ficha__status--${marcaStatus(a.efeito, a.status)}`}>{a.status}</span>
+                              <span aria-hidden="true">·</span>
+                              <span>{a.seguradora}</span>
+                            </small>
+                          </button>
+                        ))
+                      )}
+                    </td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         </div>
@@ -382,7 +500,7 @@ export function AbaAtendimento({
                     <span className="etiqueta etiqueta--critico">Especial</span>
                     <strong>Cliente marcado como Especial</strong>
                     <span className="texto-discreto ficha__quando">
-                      {dataHora(e.e.dataHora)}
+                      {formatarDataHora(e.e.dataHora)}
                       {e.e.por ? ` · ${e.e.por}` : ''}
                     </span>
                   </div>
@@ -396,7 +514,7 @@ export function AbaAtendimento({
                     {e.a.sinistro && <span className="etiqueta etiqueta--critico">Sinistro</span>}
                     {e.a.status !== 'concluido' && <span className={`etiqueta ${classeStatus(e.a.status)}`}>{rotuloStatus(e.a.status)}</span>}
                     <span className="texto-discreto ficha__quando">
-                      {dataHora(e.a.dataHora)} · {e.a.atendente}
+                      {formatarDataHora(e.a.dataHora)} · {e.a.atendente}
                     </span>
                   </div>
                   {e.a.descricao && <p className="ocorrencias__texto">{e.a.descricao}</p>}
@@ -454,7 +572,7 @@ export function SecaoSinistros({ ficha }: { ficha: Ficha | null }): React.JSX.El
                 </strong>
                 <span className="texto-discreto ficha__quando">
                   ocorrido em {formatarData(x.sinistro!.dataOcorrencia)}
-                  {x.sinistro!.numero ? ` · sinistro nº ${x.sinistro!.numero}` : ''} · atendimento aberto {dataHora(x.dataHora)}
+                  {x.sinistro!.numero ? ` · sinistro nº ${x.sinistro!.numero}` : ''} · atendimento aberto {formatarDataHora(x.dataHora)}
                 </span>
               </div>
             </li>

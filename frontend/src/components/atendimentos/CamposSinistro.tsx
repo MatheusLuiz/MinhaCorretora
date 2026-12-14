@@ -1,6 +1,7 @@
 'use client';
 
 import type { OpcoesAtendimento } from '@/components/atendimentos/comum';
+import { hojeIso } from '@/lib/formatos';
 
 /**
  * Campos do SINISTRO do atendimento (usuário, 13/11/2026: "o sinistro está para o atendimento"): usados
@@ -21,8 +22,6 @@ export const SINISTRO_VAZIO: DadosSinistro = { tipoSinistroId: '', dataOcorrenci
 /** O que falta para abrir o sinistro (null = pronto). */
 export const faltaNoSinistro = (s: DadosSinistro) =>
   !s.tipoSinistroId ? 'Escolha o tipo do sinistro.' : !s.dataOcorrencia ? 'Informe a data da ocorrência do sinistro.' : null;
-
-const hoje = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(new Date());
 
 export function CamposSinistro({
   valor,
@@ -56,7 +55,7 @@ export function CamposSinistro({
         <label htmlFor={`${prefixo}-data`}>
           Data da ocorrência <span className="cad-campo__obrigatorio">*</span>
         </label>
-        <input id={`${prefixo}-data`} type="date" max={hoje()} value={valor.dataOcorrencia} onChange={muda('dataOcorrencia')} />
+        <input id={`${prefixo}-data`} type="date" max={hojeIso()} value={valor.dataOcorrencia} onChange={muda('dataOcorrencia')} />
       </div>
       <div className="cad-campo">
         <label htmlFor={`${prefixo}-local`}>Local</label>

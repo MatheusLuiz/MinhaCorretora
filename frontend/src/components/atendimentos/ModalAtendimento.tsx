@@ -3,10 +3,10 @@
 import { useEffect, useId, useState } from 'react';
 
 import { CamposSinistro, faltaNoSinistro, SINISTRO_VAZIO, type DadosSinistro } from '@/components/atendimentos/CamposSinistro';
-import { classeStatus, dataHora, rotuloCanal, rotuloStatus, STATUS, useOpcoesAtendimento } from '@/components/atendimentos/comum';
+import { classeStatus, rotuloCanal, rotuloStatus, STATUS, useOpcoesAtendimento } from '@/components/atendimentos/comum';
 import { Modal } from '@/components/Modal';
 import { api, mensagemDeErro } from '@/lib/api-cliente';
-import { formatarData, formatarDocumento, formatarTelefone } from '@/lib/formatos';
+import { formatarData, formatarDocumento, formatarTelefone, formatarDataHora } from '@/lib/formatos';
 
 /**
  * Detalhe de um atendimento (lista de Atendimentos), separado POR ABAS como o cadastro de cliente
@@ -79,12 +79,16 @@ export function ModalAtendimento({
     setNovoSinistro(null);
   }
 
-  useEffect(() => {
-    if (id === null) return;
-    let cancelado = false;
+  const [idAnterior, setIdAnterior] = useState(id);
+  if (id !== idAnterior) {
+    setIdAnterior(id);
     setD(null);
     setErro(null);
     setAba(0);
+  }
+  useEffect(() => {
+    if (id === null) return;
+    let cancelado = false;
     api<DetalheAtendimento>(`/api/atendimentos/${id}`)
       .then((x) => !cancelado && preencher(x))
       .catch((e) => !cancelado && setErro(mensagemDeErro(e)));
@@ -134,7 +138,7 @@ export function ModalAtendimento({
       aberto={id !== null}
       aoFechar={aoFechar}
       titulo={d ? `Atendimento #${d.id} · ${d.assunto}` : 'Atendimento'}
-      descricao={d ? `${d.cliente.nome} · aberto ${dataHora(d.dataHora)} por ${d.abertoPor}` : undefined}
+      descricao={d ? `${d.cliente.nome} · aberto ${formatarDataHora(d.dataHora)} por ${d.abertoPor}` : undefined}
       tamanho="largo"
       alturaFixa
     >
@@ -215,7 +219,7 @@ export function ModalAtendimento({
                 <div>
                   <dt>Aberto</dt>
                   <dd>
-                    {dataHora(d.dataHora)}
+                    {formatarDataHora(d.dataHora)}
                     <small>por {d.abertoPor}</small>
                   </dd>
                 </div>
@@ -223,7 +227,7 @@ export function ModalAtendimento({
                   <div>
                     <dt>Encerrado</dt>
                     <dd>
-                      {dataHora(d.encerradoEm)}
+                      {formatarDataHora(d.encerradoEm)}
                       {d.encerradoPor && <small>por {d.encerradoPor}</small>}
                     </dd>
                   </div>
@@ -261,7 +265,7 @@ export function ModalAtendimento({
                     <div>
                       <dt>Aberto</dt>
                       <dd>
-                        {dataHora(s.abertoEm)}
+                        {formatarDataHora(s.abertoEm)}
                         <small>por {s.abertoPor}</small>
                       </dd>
                     </div>
@@ -336,7 +340,7 @@ export function ModalAtendimento({
                     <div className="atd-historico__topo">
                       {a.status && <span className={`etiqueta ${classeStatus(a.status)}`}>{rotuloStatus(a.status)}</span>}
                       <span className="texto-discreto">
-                        {dataHora(a.dataHora)} · {a.usuario}
+                        {formatarDataHora(a.dataHora)} · {a.usuario}
                       </span>
                     </div>
                     {a.texto && <p className="atd-historico__texto">{a.texto}</p>}

@@ -2,8 +2,10 @@
 
 Sistema web de uma corretora de seguros: clientes, cotações (inclusive pelas APIs
 das seguradoras), apólices, atendimentos e sinistros, comissões pelo extrato de cada
-seguradora, pendências administrativas e financeiras, relatórios e dashboards
-(produção, projeção de renovação, comparativo entre ciclos e vendas das lojas).
+seguradora (com o vínculo automático de cada linha à apólice), pendências
+administrativas e financeiras, relatórios, tela de início com cartões e atalhos por
+perfil, e dashboards (produção, projeção de renovação, comissões por mês e ano,
+clientes e comissão sem vínculo).
 
 > Este repositório traz **só o código e a estrutura do banco**. Não há dados de
 > clientes, apólices, funcionários nem arquivos importados: o banco nasce vazio.
@@ -57,6 +59,8 @@ npm run dev               # backend em :3333 e frontend em http://localhost:3000
 | `npm run dev`             | Backend e frontend juntos, em modo watch         |
 | `npm run typecheck`       | Checagem de tipos do backend e do frontend       |
 | `npm run lint`            | ESLint do frontend                               |
+| `npm test -w backend`     | Testes do backend                                |
+| `npm test -w frontend`    | Testes do frontend                               |
 | `npm run db:status`       | Situação das migrations                          |
 | `npm run db:deploy`       | Aplica as migrations pendentes                   |
 | `npm run db:generate`     | Gera o Prisma Client de novo                     |
@@ -69,4 +73,6 @@ npm run dev               # backend em :3333 e frontend em http://localhost:3000
 - Cadastro público desligado: usuários são criados pelo administrador.
 - Credenciais das APIs das seguradoras ficam só no `.env`; o banco guarda apenas o
   **nome** da variável.
+- Arquivos importados (relatórios, extratos) ficam em disco, na pasta `ARQUIVOS_DIR`
+  do `.env`, não no banco: inclua essa pasta no backup.
 - Segredos só no `.env`, que **nunca** vai para o git (veja `.gitignore`).

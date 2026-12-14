@@ -6,9 +6,11 @@
   "description": "API Fastify: Better Auth, Prisma, permissões e auditoria",
   "scripts": {
     "dev": "tsx watch src/server.ts",
-    "start": "tsx src/server.ts",
+    "start": "tsx src/producao.ts",
     "typecheck": "tsc --noEmit",
+    "test": "tsx --test \"test/*.test.ts\"",
     "testar:auth": "tsx scripts/testar-auth-auditoria.ts",
+    "testar:sessao": "tsx scripts/testar-sessao.ts",
     "criar-admin": "tsx scripts/criar-admin.ts",
     "redefinir-senha": "tsx scripts/redefinir-senha.ts",
     "importar:producao": "tsx scripts/importar-producao.ts",
@@ -18,7 +20,8 @@
     "importar:comissoes-ocorrencias": "tsx scripts/importar-comissoes-ocorrencias.ts",
     "classificar:ramo-comissoes": "tsx scripts/classificar-ramo-comissoes.ts",
     "importar:comissoes-pendentes": "tsx scripts/importar-comissoes-pendentes.ts",
-    "importar:comissao-extrato": "tsx scripts/importar-comissao-extrato.ts"
+    "importar:comissao-extrato": "tsx scripts/importar-comissao-extrato.ts",
+    "gerar:controle-comissao": "tsx scripts/gerar-controle-comissao.ts"
   },
   "dependencies": {
     "@prisma/adapter-pg": "7.10.1",

@@ -1,6 +1,6 @@
 'use client';
 
-import { PainelImportacao } from '@/components/configuracoes/PainelImportacao';
+import { PainelImportacao } from '@/components/importacao/PainelImportacao';
 import { CabecalhoPainel } from '@/components/Titulo';
 
 /**

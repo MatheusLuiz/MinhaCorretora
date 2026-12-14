@@ -204,7 +204,6 @@
   font-size: 0.875rem;
 }
 
-
 /* ─────────────── Tabela ─────────────── */
 
 .tabela-rolante {
@@ -260,9 +259,15 @@
   font-weight: 600;
 }
 
-.etiqueta--critico   { color: var(--critico); }
-.etiqueta--atencao   { color: var(--atencao); }
-.etiqueta--tranquilo { color: var(--text-muted); }
+.etiqueta--critico {
+  color: var(--critico);
+}
+.etiqueta--atencao {
+  color: var(--atencao);
+}
+.etiqueta--tranquilo {
+  color: var(--text-muted);
+}
 
 @media (max-width: 720px) {
   .topbar {
@@ -271,7 +276,6 @@
     --topbar-padding: 0.5rem;
     padding-inline: 1rem;
   }
-
 }
 
 /* ─────────────── Consulta de clientes ─────────────── */
@@ -291,13 +295,11 @@
   border: 0;
 }
 
-
 /* O cabeçalho da página, agora só com as ações (o título foi para a topbar):
    alinhado à direita, sem ocupar linha quando não há nada. */
 .painel__cabecalho--so-acoes {
   justify-content: flex-end;
 }
-
 
 /* Título da tela na topbar, colado à sidebar e à logo. Ocupa o espaço livre e
    empurra sino e menu do usuário para a direita; texto longo corta com
@@ -332,7 +334,6 @@
     display: none;
   }
 }
-
 
 /* ─────────────── Estado vazio ─────────────── */
 
@@ -376,7 +377,6 @@
   border: 1px solid var(--border);
   font-size: 0.875em;
 }
-
 
 /* ─────────────── Dashboard: cabe numa tela, a tabela rola por dentro ─────────────── */
 
@@ -503,7 +503,16 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.75rem;
+  gap: 0.6rem;
+}
+/* Filtros numa linha só (usuário, 09/12/2026: o Ramo quebrava a linha): select com largura máxima e nome
+   longo cortado com "…"; a lista aberta continua mostrando o nome inteiro. */
+.filtro-periodo .ver-por {
+  gap: 0.35rem;
+}
+.filtro-periodo .ver-por select {
+  max-width: 8.5rem;
+  text-overflow: ellipsis;
 }
 /* "Exportar Excel" na mesma altura dos selects do filtro */
 .filtro-periodo .botao {
@@ -535,10 +544,44 @@
   text-overflow: ellipsis;
 }
 
+/* Uma linha só, sempre (usuário, 04/12/2026: com Cartão e Consórcio separados os cards do dashboard de produção
+   quebravam em 2 linhas): cada card divide a largura e encolhe a letra. */
+.numeros--linha {
+  grid-template-columns: none;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 0.5rem;
+}
+.numeros--linha .numero {
+  padding: 0.625rem 0.625rem;
+  min-width: 0;
+}
+.numeros--linha .numero__valor {
+  font-size: 1.3rem;
+}
+.numeros--linha .numero__valor--menor {
+  font-size: 1rem;
+  line-height: 1.5rem;
+}
+.numeros--linha .numero__rotulo,
+.numeros--linha .numero__nota {
+  font-size: 0.72rem;
+}
+/* Tela estreita (celular, janela pequena): volta a quebrar em linhas para não espremer os números */
+@media (max-width: 900px) {
+  .numeros--linha {
+    grid-auto-flow: row;
+    grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr));
+  }
+}
+
 /* Card clicável do dashboard de produção: destaca ao passar o mouse; o marcado filtra a tabela */
 .numero--clicavel {
   cursor: pointer;
-  transition: border-color 0.15s, background-color 0.15s, transform 0.15s;
+  transition:
+    border-color 0.15s,
+    background-color 0.15s,
+    transform 0.15s;
 }
 .numero--clicavel:hover {
   border-color: var(--accent);
@@ -591,8 +634,9 @@
 .comparativo__filtro .comparativo__medio {
   margin-right: auto;
 }
+/* Com o filtro Seguradora (10/12/2026) a linha passava da tela: selects mais estreitos (nome longo vira "…"). */
 .comparativo__filtro .ver-por select {
-  max-width: 10rem;
+  max-width: 8rem;
   text-overflow: ellipsis;
 }
 @media (max-width: 1100px) {
@@ -601,14 +645,20 @@
   }
 }
 /* Custo médio Auto na linha dos filtros (24/11/2026) */
+/* Rótulo em cima e valor embaixo (10/12/2026): ocupa menos largura na linha dos filtros. */
 .comparativo__medio {
-  display: inline-flex;
+  display: inline-grid;
+  grid-template-columns: auto auto;
   align-items: baseline;
-  gap: 0.4rem;
+  column-gap: 0.4rem;
+  line-height: 1.2;
   font-size: 0.8125rem;
   font-weight: 600;
   color: var(--text-muted);
   white-space: nowrap;
+}
+.comparativo__medio-rotulo {
+  grid-column: 1 / -1;
 }
 .comparativo__medio strong {
   color: var(--text);
@@ -1202,7 +1252,7 @@
   position: relative;
 }
 .atd-historico__item::before {
-  content: "";
+  content: '';
   position: absolute;
   left: calc(-0.875rem - 5px);
   top: 0.45rem;
@@ -1327,4 +1377,148 @@
 .atd-abas .cliente__secao + .cliente__secao,
 .atd-abas .nova-cot__cliente + .cliente__secao {
   margin-top: 0;
+}
+
+/* ─────────────── Dashboard Comissão sem vínculo (usuário, 03/12/2026) ───────────────
+   Tudo numa tela, sem rolar a página ("ficou muito grande, tenho que ficar rolando"): cabeçalho, cards e, embaixo,
+   a lista das apólices à esquerda e "por seguradora" / "mês a mês" empilhados à direita; cada tabela rola por dentro. */
+.painel--sem-vinculo {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  max-width: 96rem;
+  padding-bottom: 1rem;
+}
+.sv-corpo {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr);
+  gap: 1rem;
+}
+.sv-lado {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr);
+  min-height: 0;
+}
+.painel--sem-vinculo .cartao {
+  padding: 0.75rem 1rem;
+}
+.painel--sem-vinculo .tabela td,
+.painel--sem-vinculo .tabela th {
+  font-size: 0.85rem;
+}
+@media (max-width: 900px) {
+  .painel--sem-vinculo {
+    height: auto;
+  }
+  .sv-corpo {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .sv-corpo .cartao__rolagem {
+    max-height: 26rem;
+  }
+}
+/* tabelas do "sem vínculo": cliente/situação quebram linha (sem rolagem lateral), barra mais estreita */
+.sv-tabela td.sv-quebra {
+  white-space: normal;
+  min-width: 9rem;
+}
+.sv-tabela th,
+.sv-tabela td {
+  padding: 0.45rem 0.6rem;
+}
+.sv-barra {
+  min-width: 5.5rem;
+}
+
+/* Tela Início (04/12/2026): números do dia e atalhos */
+/* Compactos (usuário, 04/12/2026): os 6 cabem numa linha só, sem quebrar antes dos atalhos */
+/* auto-fill (usuário, 09/12/2026): com poucos cards (perfil com só a produção) o card não estica na largura toda. */
+.inicio-numeros {
+  grid-template-columns: repeat(auto-fill, minmax(10.5rem, 1fr));
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+}
+.inicio-numero {
+  padding: 0.75rem 0.875rem;
+  color: inherit;
+  text-decoration: none;
+}
+.inicio-numero .numero__valor {
+  font-size: 1.5rem;
+}
+.inicio-numero .numero__rotulo,
+.inicio-numero .numero__nota {
+  font-size: 0.75rem;
+}
+.inicio-atalhos {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
+  gap: 0.75rem;
+}
+.inicio-atalho {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.875rem 1rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  color: inherit;
+  text-decoration: none;
+  transition:
+    border-color 0.15s,
+    background-color 0.15s;
+}
+.inicio-atalho:hover {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 8%, var(--surface));
+}
+.inicio-atalho:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.inicio-atalho svg {
+  flex-shrink: 0;
+  color: var(--accent);
+}
+.inicio-atalho span {
+  display: flex;
+  flex-direction: column;
+}
+.inicio-atalho small {
+  color: var(--text-muted);
+  font-size: 0.8125rem;
+}
+
+/* Produção (usuário, 09/12/2026: espaço em branco à esquerda dos filtros): a linha dos filtros ocupa a largura
+   toda, como os cards; as caixas crescem por igual para preencher. */
+.painel--filtro-cheio .painel__acoes {
+  flex: 1;
+}
+.painel--filtro-cheio .filtro-periodo {
+  flex-wrap: nowrap;
+}
+.painel--filtro-cheio .filtro-periodo .ver-por {
+  flex: 1 1 auto;
+}
+.painel--filtro-cheio .filtro-periodo .ver-por select {
+  flex: 1 1 auto;
+  width: 6.5rem;
+  max-width: none;
+}
+/* Base de cada caixa pelo texto que mostra (Mês, Ano, Período, Proposta, Produto, Ramo); a sobra é dividida por igual. */
+.painel--filtro-cheio .filtro-periodo .ver-por:nth-of-type(1) select {
+  width: 7rem;
+}
+.painel--filtro-cheio .filtro-periodo .ver-por:nth-of-type(2) select {
+  width: 5rem;
+}
+.painel--filtro-cheio .filtro-periodo .ver-por:nth-of-type(3) select,
+.painel--filtro-cheio .filtro-periodo .ver-por:nth-of-type(6) select {
+  width: 8.5rem;
+}
+.painel--filtro-cheio .filtro-periodo .botao {
+  flex-shrink: 0;
+  white-space: nowrap;
 }

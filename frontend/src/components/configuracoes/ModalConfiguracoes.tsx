@@ -355,7 +355,7 @@ export const CARDS_CONFIGURACAO: Card[] = [
     // permissão da sua tela: variavel_controle e auditoria.
     chave: 'sistema',
     rotulo: 'Sistema',
-    descricao: 'Variáveis de controle e auditoria (alterações e acessos)',
+    descricao: 'Variáveis de controle e auditoria',
     icone: 'configuracoes',
     opcoes: [
       {

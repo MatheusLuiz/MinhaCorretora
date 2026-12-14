@@ -1,0 +1,961 @@
+/* ─────────── Cotação: abas Veículo e perfil / Valores (usuário, 09/11/2026) ─────────── */
+.cotacao-detalhe__painel {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.cotacao-detalhe__painel[hidden] {
+  display: none;
+}
+
+.auto__campos {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.auto .cliente__secao {
+  margin: 0;
+}
+/* Cotação Auto mais compacta (usuário, 24/11/2026: layout ruim; tela ~1280×625): menos espaço entre linhas */
+.auto .cliente__grade--12 {
+  row-gap: 0.625rem;
+}
+
+.auto__consulta {
+  display: flex;
+  gap: 0.375rem;
+}
+
+.auto__consulta input {
+  flex: 1;
+  min-width: 0;
+}
+
+.auto__consulta .botao {
+  flex-shrink: 0;
+}
+
+.auto__resultado {
+  margin: 0.625rem 0 0;
+}
+
+.auto__filtro {
+  margin-bottom: 0.375rem;
+}
+
+.auto__fipe {
+  display: inline-flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.75rem;
+  margin-top: 0.75rem;
+  padding: 0.625rem 1rem;
+  border-radius: var(--radius);
+  background: color-mix(in srgb, var(--bom) 9%, var(--surface));
+  border: 1px solid color-mix(in srgb, var(--bom) 35%, transparent);
+}
+
+.auto__fipe span {
+  font-size: 0.75rem;
+  color: var(--text-muted);
+}
+
+.auto__fipe strong {
+  font-size: 1.25rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.auto__fipe small {
+  font-size: 0.75rem;
+  color: var(--text-muted);
+}
+
+.auto__marcas {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1.25rem;
+  align-self: end;
+  /* mesma altura dos campos ao lado, para as caixas ficarem centradas com eles */
+  min-height: 2.25rem;
+}
+
+.auto__pergunta {
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.auto__condutor {
+  margin-top: 0.75rem;
+  padding-top: 0.75rem;
+  border-top: 1px dashed var(--border);
+}
+
+/* Outros condutores da cotação de Auto (24/11/2026): uma linha por condutor */
+.auto__condutores {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin-top: 0.75rem;
+  padding-top: 0.75rem;
+  border-top: 1px dashed var(--border);
+}
+.auto__condutores-titulo {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.75rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+.auto__aviso {
+  font-weight: 600;
+  color: var(--critico);
+}
+.auto__vazio {
+  margin: 0;
+  font-size: 0.8125rem;
+}
+.auto__condutor-linha {
+  display: grid;
+  grid-template-columns: minmax(10rem, 1fr) 9rem 10rem 7.5rem 8.5rem 8rem 2rem;
+  gap: 0.5rem;
+  align-items: end;
+}
+.auto__condutor-linha label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  min-width: 0;
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+.auto__condutor-linha input,
+.auto__condutor-linha select {
+  width: 100%;
+  min-width: 0;
+}
+.auto__remover {
+  height: 2.25rem;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--text-muted);
+  font-size: 1.1rem;
+  cursor: pointer;
+}
+.auto__remover:hover {
+  background: color-mix(in srgb, var(--critico) 14%, transparent);
+  color: var(--critico);
+}
+.auto__incluir {
+  align-self: flex-start;
+}
+@media (max-width: 900px) {
+  .auto__condutor-linha {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* Caixas e rádios lado a lado: o .cad-campo estica input a 100% e empilha. */
+.auto__marcas {
+  flex-direction: row !important;
+}
+
+.auto__marcas input[type='checkbox'],
+.auto__marcas input[type='radio'] {
+  width: auto;
+  flex: none;
+}
+
+.auto__marcas .cad-checkbox {
+  width: auto;
+}
+
+/* Dentro de um .cad-campo (coluna), o grupo de rádios fica à esquerda. */
+.cad-campo > .auto__marcas {
+  align-self: flex-start;
+  min-height: 2.25rem;
+}
+
+/* Lista "A renovar": prazo curto em vermelho. */
+.cotacoes__urgente {
+  color: var(--critico) !important;
+  font-weight: 600;
+}
+
+/* ─────────── Cotação: resumo × seguradoras (usuário, 09/11/2026) ───────────
+   Resumo à esquerda (apólice atual, veículo, produtores); seguradoras à direita.
+   A janela fica mais larga e alta só quando mostra a cotação. */
+.modal.modal--altura-fixa:has(.cot) {
+  width: min(96vw, 80rem);
+  height: min(94vh, 46rem);
+  max-height: min(94vh, 46rem);
+}
+
+/* Sem a aba do veículo, os valores vêm direto no corpo: só a lista rola, o rodapé fica fixo. */
+.modal__corpo:has(> .valores) {
+  display: flex;
+  overflow: hidden;
+}
+
+.modal:has(.cot) .modal__cabecalho {
+  padding: 0.75rem 1.25rem;
+}
+
+.modal:has(.cot) .cliente__rodape {
+  padding: 0.5rem 1.25rem 0.625rem;
+}
+
+.valores__corpo:has(> .cot) {
+  padding: 0.75rem 1.25rem 1rem;
+  gap: 1rem;
+}
+
+.cot {
+  display: flex;
+  flex-direction: column;
+  gap: 0.625rem;
+}
+
+.cot + .cot {
+  padding-top: 1rem;
+  border-top: 1px dashed var(--border);
+}
+
+.cot__cabecalho {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.25rem 0.75rem;
+}
+
+.cot__cabecalho h3 {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.cot__cabecalho h3 span {
+  font-weight: 400;
+  color: var(--text-muted);
+}
+
+.cot__situacao {
+  margin-left: auto;
+  padding: 0.125rem 0.625rem;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  color: var(--accent);
+}
+
+.cot__situacao--travada {
+  background: color-mix(in srgb, var(--text-muted) 16%, transparent);
+  color: var(--text-muted);
+}
+
+.cot__grade {
+  display: grid;
+  grid-template-columns: 15.5rem minmax(0, 1fr);
+  gap: 1rem;
+  align-items: start;
+}
+
+/* Resumo */
+.cot__resumo {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.cot__cartao {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  padding: 0.5rem 0.75rem 0.625rem;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--bg) 55%, var(--surface));
+}
+
+.cot__cartao h4 {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin: 0;
+  font-size: 0.6875rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--text-muted);
+}
+
+.cot__destaque {
+  font-size: 0.9375rem;
+  line-height: 1.25;
+}
+
+.cot__destaque small {
+  font-weight: 400;
+  font-size: 0.75rem;
+  color: var(--text-muted);
+}
+
+.cot__linha {
+  margin: 0;
+  font-size: 0.8125rem;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+
+.cot__linha > span {
+  display: inline-block;
+  min-width: 3.75rem;
+  color: var(--text-muted);
+}
+
+.cot__linha small {
+  color: var(--text-muted);
+}
+
+.cot__cartao .cot__urgente,
+.cot__cartao .cot__urgente small {
+  color: var(--critico);
+  font-weight: 600;
+}
+
+.cot__vazio {
+  margin: 0;
+  font-size: 0.8125rem;
+  color: var(--text-muted);
+}
+
+.cot__link {
+  align-self: flex-start;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  text-transform: none;
+  letter-spacing: 0;
+  cursor: pointer;
+}
+
+.cot__link:hover {
+  text-decoration: underline;
+}
+
+.cot__soma {
+  font-size: 0.75rem;
+  letter-spacing: 0;
+  color: var(--bom);
+}
+
+.cot__soma--erro {
+  color: var(--critico);
+}
+
+.cot__grade--sem-resumo {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+/* Produtores: faixa acima das 3 melhores (sempre à vista) */
+.cot__faixa {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.375rem 0.75rem;
+  padding: 0.375rem 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--bg) 55%, var(--surface));
+}
+
+.cot__faixa-titulo {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.375rem;
+  font-size: 0.6875rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--text-muted);
+}
+
+.cot__produtores {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem 0.75rem;
+}
+
+.cot__produtores li {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+}
+
+.cot__produtores select {
+  width: 13rem;
+}
+
+.cot__produtores select,
+.cot__perc input,
+.cot__tabela input,
+.cot__tabela select,
+.cot .valores__adicionar select {
+  min-width: 0;
+  box-sizing: border-box;
+  padding: 0.3125rem 0.5rem;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.8125rem;
+}
+
+.cot__tabela input,
+.cot__tabela select {
+  width: 100%;
+}
+
+.cot__perc {
+  display: flex;
+  align-items: center;
+  gap: 0.2rem;
+  font-size: 0.8125rem;
+  color: var(--text-muted);
+}
+
+.cot__perc input {
+  width: 3.75rem;
+  text-align: right;
+  padding-inline: 0.375rem;
+}
+
+.cot__remover {
+  width: 1.25rem;
+  height: 1.25rem;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: var(--text-muted);
+  font-size: 1rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.cot__remover:hover {
+  background: color-mix(in srgb, var(--critico) 14%, transparent);
+  color: var(--critico);
+}
+
+.cot__parte {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--bom);
+  font-variant-numeric: tabular-nums;
+}
+
+.cot__base {
+  margin-left: auto;
+  font-size: 0.75rem;
+  color: var(--text-muted);
+}
+
+.cot__base strong {
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Seguradoras */
+.cot__principal {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+/* Classificação (1º, 2º, 3º uma embaixo da outra) e observações da cotação ao lado */
+.cot__classif {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  gap: 0.5rem;
+}
+
+.cot__bloco {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  padding: 0.375rem 0.625rem 0.5rem;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--bg) 55%, var(--surface));
+  min-width: 0;
+}
+
+.cot__bloco-titulo {
+  margin: 0;
+  font-size: 0.6875rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--text-muted);
+}
+
+.cot__melhores {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+}
+
+.cot__melhor {
+  display: grid;
+  grid-template-columns: 1.375rem minmax(0, 1fr) auto 7.5rem;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 1.75rem;
+  padding: 0.125rem 0.375rem 0.125rem 0.25rem;
+  border-radius: 8px;
+  font-size: 0.8125rem;
+}
+
+.cot__melhor--primeiro {
+  background: color-mix(in srgb, var(--bom) 10%, transparent);
+}
+
+.cot__pos {
+  display: grid;
+  place-items: center;
+  width: 1.375rem;
+  height: 1.375rem;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  color: var(--accent);
+  font-weight: 700;
+  font-size: 0.6875rem;
+}
+
+.cot__melhor--primeiro .cot__pos {
+  background: var(--bom);
+  color: #fff;
+}
+
+.cot__melhor--vazio .cot__pos {
+  background: transparent;
+  border: 1px dashed var(--border);
+  color: var(--text-muted);
+}
+
+.cot__melhor-nome {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cot__melhor--vazio .cot__melhor-nome {
+  grid-column: 2 / -1;
+}
+
+.cot__preco {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.cot__var {
+  font-size: 0.6875rem;
+  color: var(--text-muted);
+  text-align: right;
+  white-space: nowrap;
+}
+
+.cot__var--menos {
+  color: var(--bom);
+}
+
+.cot__var--mais {
+  color: var(--critico);
+}
+
+.cot__obs {
+  flex: 1;
+  width: 100%;
+  min-height: 4.25rem;
+  box-sizing: border-box;
+  resize: none;
+  padding: 0.375rem 0.5rem;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.8125rem;
+  line-height: 1.35;
+}
+
+/* Tabela das seguradoras na largura toda, embaixo do resumo + produtores (24/11/2026) */
+.cot__seguradoras {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  min-width: 0;
+}
+.cot__tabela th.cot__col-obs {
+  min-width: 12rem;
+}
+.cot__tabela td.cot__seg {
+  white-space: nowrap;
+}
+
+.cot__tabela-rolante {
+  overflow-x: auto;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+
+.cot__tabela th,
+.cot__tabela td {
+  padding: 0.3125rem 0.375rem;
+  vertical-align: middle;
+}
+
+.cot__tabela th:first-child,
+.cot__tabela td:first-child {
+  padding-left: 0.75rem;
+}
+
+.cot__tabela th {
+  font-size: 0.6875rem;
+}
+
+.cot__col-pct {
+  width: 4.5rem;
+}
+
+.cot__col-valor {
+  width: 7.25rem;
+}
+
+.cot__tabela th.cot__col-calc {
+  width: 6rem;
+  text-align: right;
+}
+
+.cot__col-sit {
+  width: 7rem;
+}
+
+.cot__num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.cot__col-parc {
+  width: 3rem;
+}
+
+.cot__tabela input.cot__parc {
+  text-align: center;
+}
+
+.cot__col-mais {
+  width: 2rem;
+  text-align: center;
+}
+
+.cot__mais {
+  width: 1.625rem;
+  height: 1.625rem;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: none;
+  color: var(--text-muted, inherit);
+  font-size: 0.75rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.cot__mais:hover,
+.cot__mais--aberto {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+/* Já tem forma de recebimento, co-corretor ou agenciamento */
+.cot__mais--preenchido {
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+}
+
+.cot__tabela tr.cot__detalhe td {
+  padding: 0.375rem 0.75rem 0.5rem;
+  background: color-mix(in srgb, var(--accent) 5%, transparent);
+}
+
+.cot__detalhe-campos {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.5rem 1rem;
+}
+
+.cot__detalhe-campos label,
+.cot__detalhe-calc {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  margin: 0;
+  font-size: 0.75rem;
+}
+
+.cot__detalhe-campos label > span,
+.cot__detalhe-calc > span {
+  font-weight: 600;
+  opacity: 0.8;
+}
+
+.cot__detalhe-campos label:first-child {
+  min-width: 15rem;
+}
+
+.cot__tabela .cot__detalhe-campos input {
+  width: 6rem;
+}
+
+.cot__detalhe-calc strong {
+  padding: 0.3125rem 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.cot__seg {
+  max-width: 11rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.cot__calc {
+  color: var(--bom);
+  font-size: 0.8125rem;
+}
+
+/* Selo da integração com a API da seguradora (24/11/2026): pendente = tracejado; cotada = cor da marca */
+.cot__api {
+  margin-left: 0.375rem;
+  padding: 0 0.3125rem;
+  border-radius: 4px;
+  border: 1px solid var(--accent);
+  font-size: 0.5625rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: var(--accent);
+  cursor: help;
+}
+
+.cot__api--pendente {
+  border-style: dashed;
+  border-color: var(--border);
+  color: var(--text-muted);
+}
+
+.cot__api--cotada {
+  background: var(--accent);
+  color: var(--accent-text);
+}
+
+.cot__api--recusada,
+.cot__api--erro {
+  border-color: var(--danger);
+  color: var(--danger);
+}
+
+.valores__calcular {
+  margin-left: auto;
+}
+
+/* Ofertas devolvidas pela API (linha de detalhe ▾) */
+.cot__ofertas {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.375rem 0.75rem;
+  margin-top: 0.5rem;
+  padding-top: 0.5rem;
+  border-top: 1px dashed var(--border);
+  font-size: 0.75rem;
+}
+
+.cot__ofertas-titulo {
+  font-weight: 600;
+  opacity: 0.8;
+}
+
+.cot__oferta {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  padding: 0.125rem 0.25rem 0.125rem 0.5rem;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+
+.cot__oferta--escolhida {
+  border-color: var(--accent);
+}
+
+.cot__oferta-nome {
+  max-width: 16rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cot__oferta strong {
+  font-variant-numeric: tabular-nums;
+}
+
+.cot__oferta small {
+  color: var(--text-muted);
+}
+
+.cot__tabela .cot__oferta-usar {
+  padding: 0.0625rem 0.5rem;
+  font-size: 0.6875rem;
+}
+
+.cot__atual {
+  margin-left: 0.375rem;
+  padding: 0 0.375rem;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  font-size: 0.625rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-muted);
+}
+
+.cot__tabela tr.cot__linha--base td {
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, var(--accent) 40%, transparent),
+    inset 0 -1px 0 color-mix(in srgb, var(--accent) 40%, transparent);
+}
+
+.cot__tabela tr.cot__linha--base td:first-child {
+  box-shadow:
+    inset 3px 0 0 var(--accent),
+    inset 0 1px 0 color-mix(in srgb, var(--accent) 40%, transparent),
+    inset 0 -1px 0 color-mix(in srgb, var(--accent) 40%, transparent);
+}
+
+.cot .valores__adicionar select {
+  width: auto;
+  max-width: 18rem;
+}
+
+@media (max-width: 760px) {
+  .cot__grade {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .cot__classif {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Identificação › Classificação: carteira e grupo empilhados, observação ao lado (usuário, 09/11/2026) */
+.cliente__classif {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  gap: 0.75rem 1rem;
+}
+
+.cliente__classif-campos {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  min-width: 0;
+}
+
+/* Especial (11/11/2026): a caixinha e, embaixo, o motivo (ou desde quando / quem / por quê). */
+.cliente__especial {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+/* A caixa da observação vai do topo do campo Carteira até o fim do campo Grupo:
+   o contador fica na linha do rótulo, não embaixo (usuário, 10/11/2026). */
+.cliente__classif-obs {
+  display: flex;
+  flex-direction: column;
+  position: relative;
+}
+
+.cliente__classif-obs textarea {
+  flex: 1;
+  min-height: 4.5rem;
+  resize: none;
+}
+
+.cliente__classif-obs .cliente__contador {
+  position: absolute;
+  top: 0;
+  right: 0;
+  margin: 0;
+  line-height: inherit;
+}
+
+@media (max-width: 640px) {
+  .cliente__classif {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Canal de venda e unidade na cotação (usuário, 10/11/2026) */
+.cot__canal {
+  min-width: 0;
+  max-width: 16rem;
+  height: 1.875rem;
+  padding: 0 0.5rem;
+  font-size: 0.8125rem;
+}
+
+/* Canal e produtores na mesma linha (economiza altura) */
+.cot__faixas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.cot__faixas > .cot__faixa {
+  flex: 1 1 22rem;
+  min-width: 0;
+}
+
+.cot__faixas > .cot__faixa--canal {
+  flex: 0 1 auto;
+}
+
+.cot__faixa--canal .cot__canal {
+  max-width: 11rem;
+}

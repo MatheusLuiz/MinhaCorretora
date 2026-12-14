@@ -12,16 +12,19 @@ export interface PermissaoTela {
   excluir: boolean;
 }
 
-let cache: Promise<PermissaoTela[]> | null = null;
+interface Minhas {
+  administrador: boolean;
+  telas: PermissaoTela[];
+}
+
+let cache: Promise<Minhas> | null = null;
 
 /** Permissões do usuário logado (uma chamada por carregamento da página). Só para mostrar/esconder botões: quem decide é o backend. */
-function minhas(): Promise<PermissaoTela[]> {
-  cache ??= api<{ telas: PermissaoTela[] }>('/api/permissoes/minhas')
-    .then((r) => r.telas)
-    .catch((e) => {
-      cache = null;
-      throw e;
-    });
+function minhas(): Promise<Minhas> {
+  cache ??= api<Minhas>('/api/permissoes/minhas').catch((e) => {
+    cache = null;
+    throw e;
+  });
   return cache;
 }
 
@@ -32,11 +35,26 @@ export function usePermissaoTela(codigo: string): PermissaoTela | null {
   useEffect(() => {
     let cancelado = false;
     minhas()
-      .then((telas) => !cancelado && setP(telas.find((t) => t.codigo === codigo) ?? { ...NENHUMA, codigo }))
+      .then((m) => !cancelado && setP(m.telas.find((t) => t.codigo === codigo) ?? { ...NENHUMA, codigo }))
       .catch(() => !cancelado && setP({ ...NENHUMA, codigo }));
     return () => {
       cancelado = true;
     };
   }, [codigo]);
   return p;
+}
+
+/** O usuário logado tem perfil administrador? (só ele libera permissões extras para um usuário) */
+export function useSouAdministrador(): boolean {
+  const [adm, setAdm] = useState(false);
+  useEffect(() => {
+    let cancelado = false;
+    minhas()
+      .then((m) => !cancelado && setAdm(m.administrador === true))
+      .catch(() => undefined);
+    return () => {
+      cancelado = true;
+    };
+  }, []);
+  return adm;
 }

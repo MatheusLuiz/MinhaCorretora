@@ -6,6 +6,7 @@ import { CabecalhoPainel } from '@/components/Titulo';
 import { api, mensagemDeErro } from '@/lib/api-cliente';
 import { formatarData, formatarDocumento, formatarInteiro, formatarTelefone } from '@/lib/formatos';
 import { usePermissaoTela } from '@/lib/permissoes-cliente';
+import { iniciais } from '@/lib/texto';
 
 /**
  * Administrativo › Pendências de importação (tela "importacao_pendente"; usuário, 13/11/2026: "quando for
@@ -53,13 +54,6 @@ const ACOES: Record<Status, { para: Status; rotulo: string }[]> = {
 };
 
 const diasDesde = (iso: string) => Math.max(0, Math.floor((Date.now() - Date.parse(iso)) / 86400000));
-const iniciais = (nome: string) =>
-  nome
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((p) => p[0]!.toUpperCase())
-    .join('');
 
 export default function Pendencias(): React.JSX.Element {
   const permissao = usePermissaoTela('importacao_pendente');

@@ -165,7 +165,9 @@
   font: inherit;
   text-align: left;
   cursor: pointer;
-  transition: background-color 120ms ease, color 120ms ease;
+  transition:
+    background-color 120ms ease,
+    color 120ms ease;
 }
 
 .config__secao:hover {
@@ -236,7 +238,6 @@
      modal inteiro e fazer a barra aparecer no rodape do dialogo. */
   overflow-x: hidden;
 }
-
 
 .vazio--compacto {
   padding: 2.5rem 1.25rem;
@@ -342,7 +343,10 @@
   font: inherit;
   text-align: left;
   cursor: pointer;
-  transition: border-color 120ms ease, background-color 120ms ease, box-shadow 120ms ease;
+  transition:
+    border-color 120ms ease,
+    background-color 120ms ease,
+    box-shadow 120ms ease;
 }
 
 .config-card:hover {

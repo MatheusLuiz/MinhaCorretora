@@ -3,6 +3,7 @@
 import { Fragment, useCallback, useEffect, useState } from 'react';
 
 import { api, mensagemDeErro } from '@/lib/api-cliente';
+import { formatarDataHoraSegundos } from '@/lib/formatos';
 
 interface Alteracao {
   id: string;
@@ -32,7 +33,6 @@ interface Acesso {
 const ACAO: Record<string, string> = { INSERT: 'Criou', UPDATE: 'Alterou', DELETE: 'Excluiu' };
 const EVENTO: Record<string, string> = { login: 'Entrou', logout: 'Saiu', falha_login: 'Falha de login', acesso_negado: 'Acesso negado' };
 
-const dataHora = (iso: string) => new Date(iso).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'medium' });
 const valor = (v: unknown) => (v === null || v === undefined || v === '' ? '—' : typeof v === 'object' ? JSON.stringify(v) : String(v));
 
 /**
@@ -48,7 +48,10 @@ export function PainelAuditoria({ tipo }: { tipo: 'alteracoes' | 'acessos' }): R
   const [erro, setErro] = useState<string | null>(null);
 
   useEffect(() => {
-    if (tipo === 'alteracoes') api<string[]>('/api/auditoria/tabelas').then(setTabelas).catch(() => {});
+    if (tipo === 'alteracoes')
+      api<string[]>('/api/auditoria/tabelas')
+        .then(setTabelas)
+        .catch(() => {});
   }, [tipo]);
 
   const carregar = useCallback(async () => {
@@ -94,7 +97,14 @@ export function PainelAuditoria({ tipo }: { tipo: 'alteracoes' | 'acessos' }): R
               <option value="UPDATE">Alterou</option>
               <option value="DELETE">Excluiu</option>
             </select>
-            <input type="search" className="cad-barra__busca" placeholder="Usuário (nome ou e-mail)…" aria-label="Usuário" value={filtro.usuario} onChange={(e) => mudar('usuario', e.target.value)} />
+            <input
+              type="search"
+              className="cad-barra__busca"
+              placeholder="Usuário (nome ou e-mail)…"
+              aria-label="Usuário"
+              value={filtro.usuario}
+              onChange={(e) => mudar('usuario', e.target.value)}
+            />
           </>
         ) : (
           <>
@@ -106,7 +116,14 @@ export function PainelAuditoria({ tipo }: { tipo: 'alteracoes' | 'acessos' }): R
                 </option>
               ))}
             </select>
-            <input type="search" className="cad-barra__busca" placeholder="E-mail…" aria-label="E-mail" value={filtro.busca} onChange={(e) => mudar('busca', e.target.value)} />
+            <input
+              type="search"
+              className="cad-barra__busca"
+              placeholder="E-mail…"
+              aria-label="E-mail"
+              value={filtro.busca}
+              onChange={(e) => mudar('busca', e.target.value)}
+            />
           </>
         )}
         <input type="date" className="cad-barra__data" aria-label="De" value={filtro.de} onChange={(e) => mudar('de', e.target.value)} />
@@ -146,7 +163,7 @@ export function PainelAuditoria({ tipo }: { tipo: 'alteracoes' | 'acessos' }): R
               (dados?.itens as Alteracao[] | undefined)?.map((a) => (
                 <Fragment key={a.id}>
                   <tr className="cad-linha--clicavel" onClick={() => setAberto(aberto === a.id ? null : a.id)} aria-expanded={aberto === a.id}>
-                    <td>{dataHora(a.data_hora)}</td>
+                    <td>{formatarDataHoraSegundos(a.data_hora)}</td>
                     <td>{a.usuario}</td>
                     <td>{ACAO[a.acao]}</td>
                     <td className="tabela__mono">{a.tabela}</td>
@@ -185,9 +202,11 @@ export function PainelAuditoria({ tipo }: { tipo: 'alteracoes' | 'acessos' }): R
             {tipo === 'acessos' &&
               (dados?.itens as Acesso[] | undefined)?.map((a) => (
                 <tr key={a.id}>
-                  <td>{dataHora(a.data_hora)}</td>
+                  <td>{formatarDataHoraSegundos(a.data_hora)}</td>
                   <td>
-                    <span className={`etiqueta ${a.evento === 'login' || a.evento === 'logout' ? 'etiqueta--tranquilo' : 'etiqueta--atencao'}`}>{EVENTO[a.evento]}</span>
+                    <span className={`etiqueta ${a.evento === 'login' || a.evento === 'logout' ? 'etiqueta--tranquilo' : 'etiqueta--atencao'}`}>
+                      {EVENTO[a.evento]}
+                    </span>
                   </td>
                   <td>{a.email ?? '—'}</td>
                   <td className="tabela__mono">{a.ip ?? '—'}</td>

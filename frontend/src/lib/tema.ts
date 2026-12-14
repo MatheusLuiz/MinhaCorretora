@@ -105,3 +105,29 @@ export function observarTemaDoSistema(aoMudar: () => void): () => void {
     return () => {};
   }
 }
+
+/**
+ * Tema escolhido na TELA DE LOGIN (04/12/2026): ainda não se sabe quem é, então fica marcado nesta aba e,
+ * depois do login, o menu do usuário grava como preferência dele.
+ */
+const CHAVE_LOGIN = 'minhacorretora:tema-do-login';
+
+export function marcarTemaDoLogin(tema: TemaVisivel): void {
+  try {
+    sessionStorage.setItem(CHAVE_LOGIN, tema);
+  } catch {
+    /* sem sessionStorage: a escolha vale só neste computador */
+  }
+}
+
+export function tirarTemaDoLogin(): TemaVisivel | null {
+  try {
+    const t = sessionStorage.getItem(CHAVE_LOGIN);
+    sessionStorage.removeItem(CHAVE_LOGIN);
+    return (TEMAS as readonly string[]).includes(t ?? '') ? (t as TemaVisivel) : null;
+  } catch {
+    return null;
+  }
+}
+
+export const ehTemaVisivel = (t: unknown): t is TemaVisivel => (TEMAS as readonly unknown[]).includes(t);

@@ -7,6 +7,7 @@ import { CabecalhoPainel } from '@/components/Titulo';
 import { api, mensagemDeErro } from '@/lib/api-cliente';
 import { formatarData, formatarDocumento, formatarInteiro, formatarTelefone } from '@/lib/formatos';
 import { usePermissaoTela } from '@/lib/permissoes-cliente';
+import { iniciais } from '@/lib/texto';
 
 /**
  * Administrativo › Pendências documentais (tela "pendencia_documento"; usuário, 16/11/2026: "Em administrativo
@@ -60,13 +61,6 @@ const ACOES: Record<Status, { para: Status; rotulo: string }[]> = {
 const TIPOS: Record<Tipo, string> = { documento: 'Documento', vistoria: 'Vistoria' };
 
 const DIA = 86_400_000;
-const iniciais = (nome: string) =>
-  nome
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((p) => p[0]!.toUpperCase())
-    .join('');
 
 function rotuloPrazo(prazo: string | null, data: string, hoje: string): { texto: string; urgente: boolean; dica: string } {
   if (prazo) {

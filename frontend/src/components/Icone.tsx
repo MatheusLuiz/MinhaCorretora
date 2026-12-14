@@ -39,7 +39,8 @@ export type NomeIcone =
   | 'identificacao'
   | 'telefone'
   | 'endereco'
-  | 'atendimento';
+  | 'atendimento'
+  | 'percentual';
 
 interface Props {
   nome: NomeIcone;
@@ -49,6 +50,14 @@ interface Props {
 }
 
 const TRACADOS: Record<NomeIcone, React.JSX.Element> = {
+  // Porcentagem — dashboard de Comissões (usuário, 08/12/2026)
+  percentual: (
+    <>
+      <path d="M19 5L5 19" />
+      <circle cx="7" cy="7" r="2.5" />
+      <circle cx="17" cy="17" r="2.5" />
+    </>
+  ),
   // Grade 2x2 — visão geral
   painel: (
     <>
@@ -248,9 +257,7 @@ const TRACADOS: Record<NomeIcone, React.JSX.Element> = {
     </>
   ),
   // Telefone — contato
-  telefone: (
-    <path d="M5 4h3.5l1.75 4.5-2.25 1.4a11 11 0 0 0 6.1 6.1l1.4-2.25L20 15.5V19a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z" />
-  ),
+  telefone: <path d="M5 4h3.5l1.75 4.5-2.25 1.4a11 11 0 0 0 6.1 6.1l1.4-2.25L20 15.5V19a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z" />,
   // Marcador de mapa — endereço
   endereco: (
     <>

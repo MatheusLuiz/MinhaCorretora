@@ -5,12 +5,12 @@
  *
  *   npm run classificar:ramo-comissoes -w backend [-- --simular]
  */
-import "../src/env";
-import { prisma } from "../src/lib/prisma";
-import { chave } from "../src/lib/planilhas";
-import { ramoDoQuiver } from "../src/lib/importacao-producao";
+import '../src/config/env';
+import { prisma } from '../src/config/prisma';
+import { chave } from '../src/util/planilhas';
+import { ramoDoQuiver } from '../src/services/importacao-producao';
 
-const simular = process.argv.includes("--simular");
+const simular = process.argv.includes('--simular');
 
 (async () => {
   const idDoRamo = new Map((await prisma.ramo.findMany({ select: { id: true, nome: true } })).map((r) => [chave(r.nome), r.id]));
@@ -20,10 +20,10 @@ const simular = process.argv.includes("--simular");
   const semRamo: Record<string, number> = {};
   for (const g of grupos) {
     // O produto gravado é o nome completo: "IMOBILIÁRIA" no nome também vira o ramo Imobiliária.
-    const nome = chave(g.produto ?? "").includes("IMOBILIARIA") ? "Imobiliária" : ramoDoQuiver(g.ramo ?? undefined, g.produto ?? undefined);
+    const nome = chave(g.produto ?? '').includes('IMOBILIARIA') ? 'Imobiliária' : ramoDoQuiver(g.ramo ?? undefined, g.produto ?? undefined);
     const id = nome ? idDoRamo.get(chave(nome)) : undefined;
     if (!id) {
-      semRamo[g.ramo ?? "(vazio)"] = (semRamo[g.ramo ?? "(vazio)"] ?? 0) + g.linhas;
+      semRamo[g.ramo ?? '(vazio)'] = (semRamo[g.ramo ?? '(vazio)'] ?? 0) + g.linhas;
       continue;
     }
     total += g.linhas;
@@ -32,10 +32,10 @@ const simular = process.argv.includes("--simular");
         UPDATE app.comissao_recebida SET ramo_id = ${id}
         WHERE ramo_id IS NULL AND ramo IS NOT DISTINCT FROM ${g.ramo} AND produto IS NOT DISTINCT FROM ${g.produto}`;
   }
-  console.log(`${simular ? "SIMULAÇÃO: " : ""}${total} linhas com ramo; continuam sem ramo (não existe na produção): ${JSON.stringify(semRamo)}`);
+  console.log(`${simular ? 'SIMULAÇÃO: ' : ''}${total} linhas com ramo; continuam sem ramo (não existe na produção): ${JSON.stringify(semRamo)}`);
 })()
   .catch((e) => {
-    console.error("Falhou:", e instanceof Error ? e.message : e);
+    console.error('Falhou:', e instanceof Error ? e.message : e);
     process.exitCode = 1;
   })
   .finally(() => prisma.$disconnect());

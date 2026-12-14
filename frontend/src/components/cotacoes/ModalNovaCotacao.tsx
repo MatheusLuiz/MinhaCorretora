@@ -7,6 +7,8 @@ import { CotacaoDetalhe } from '@/components/cotacoes/CotacaoDetalhe';
 import { Modal } from '@/components/Modal';
 import { api, mensagemDeErro } from '@/lib/api-cliente';
 import { formatarData, formatarDocumento, formatarTelefone } from '@/lib/formatos';
+import { normalizar } from '@/lib/texto';
+import { Dado } from '@/components/Dado';
 
 /**
  * Nova cotação (tela Clientes › Cotações; usuário, 09/11/2026). Diferente do
@@ -66,23 +68,6 @@ const ESTADO_CIVIL: Record<string, string> = {
   viuvo: 'Viúvo(a)',
 };
 const SEXO: Record<string, string> = { M: 'Masculino', F: 'Feminino', masculino: 'Masculino', feminino: 'Feminino' };
-
-const normalizar = (s: string) =>
-  s
-    .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
-    .toLowerCase();
-
-/** Linha "rótulo: valor" da ficha (some quando não há valor). */
-function Dado({ rotulo, valor, largo = false }: { rotulo: string; valor: React.ReactNode; largo?: boolean }) {
-  if (valor === null || valor === undefined || valor === '') return null;
-  return (
-    <div className={`nova-cot__dado${largo ? ' nova-cot__dado--largo' : ''}`}>
-      <dt>{rotulo}</dt>
-      <dd>{valor}</dd>
-    </div>
-  );
-}
 
 export function ModalNovaCotacao({ aberto, aoFechar, aoCriar }: { aberto: boolean; aoFechar: () => void; aoCriar: () => void }): React.JSX.Element {
   const id = useId();
@@ -193,7 +178,12 @@ export function ModalNovaCotacao({ aberto, aoFechar, aoCriar }: { aberto: boolea
     try {
       const r = await api<{ ids: number[] }>('/api/cotacoes', {
         metodo: 'POST',
-        corpo: { pessoaId: ficha.id, tipoSeguroId: Number(tipoSeguroId), observacao, ramos: marcados.map((ramoId) => ({ ramoId, seguradoras: ramos[ramoId] })) },
+        corpo: {
+          pessoaId: ficha.id,
+          tipoSeguroId: Number(tipoSeguroId),
+          observacao,
+          ramos: marcados.map((ramoId) => ({ ramoId, seguradoras: ramos[ramoId] })),
+        },
       });
       setCriadas(r.ids);
       aoCriar();
@@ -206,13 +196,21 @@ export function ModalNovaCotacao({ aberto, aoFechar, aoCriar }: { aberto: boolea
 
   if (criadas) {
     return (
-      <Modal aberto={aberto} aoFechar={fechar} titulo="Cotação" descricao={`${ficha?.nome ?? ''} · veículo e valores das seguradoras`} tamanho="largo" alturaFixa>
+      <Modal
+        aberto={aberto}
+        aoFechar={fechar}
+        titulo="Cotação"
+        descricao={`${ficha?.nome ?? ''} · veículo e valores das seguradoras`}
+        tamanho="largo"
+        alturaFixa
+      >
         <CotacaoDetalhe
           ids={criadas}
           aoConcluir={fechar}
           aviso={
             <p className="alerta alerta--sucesso" role="status">
-              {criadas.length === 1 ? 'Cotação aberta' : `${criadas.length} cotações abertas`} para <strong>{ficha?.nome}</strong>. Agora informe o valor de cada seguradora.
+              {criadas.length === 1 ? 'Cotação aberta' : `${criadas.length} cotações abertas`} para <strong>{ficha?.nome}</strong>. Agora informe o valor de
+              cada seguradora.
             </p>
           }
         />
@@ -418,7 +416,11 @@ export function ModalNovaCotacao({ aberto, aoFechar, aoCriar }: { aberto: boolea
                 <div className="cliente__grade cliente__grade--12">
                   <div className="cad-campo cliente__c4">
                     <label htmlFor={`${id}-tipo`}>
-                      Tipo<span className="cad-campo__obrigatorio" aria-hidden="true"> *</span>
+                      Tipo
+                      <span className="cad-campo__obrigatorio" aria-hidden="true">
+                        {' '}
+                        *
+                      </span>
                     </label>
                     <select id={`${id}-tipo`} value={tipoSeguroId} onChange={(e) => setTipoSeguroId(e.target.value)}>
                       <option value="">Selecione…</option>
@@ -431,7 +433,13 @@ export function ModalNovaCotacao({ aberto, aoFechar, aoCriar }: { aberto: boolea
                   </div>
                   <div className="cad-campo cliente__c8">
                     <label htmlFor={`${id}-obs`}>Observação</label>
-                    <input id={`${id}-obs`} value={observacao} onChange={(e) => setObservacao(e.target.value)} maxLength={2000} placeholder="Veículo, bem, perfil…" />
+                    <input
+                      id={`${id}-obs`}
+                      value={observacao}
+                      onChange={(e) => setObservacao(e.target.value)}
+                      maxLength={2000}
+                      placeholder="Veículo, bem, perfil…"
+                    />
                   </div>
                 </div>
               </div>
@@ -443,7 +451,14 @@ export function ModalNovaCotacao({ aberto, aoFechar, aoCriar }: { aberto: boolea
                     <circle cx="8.5" cy="8.5" r="5.5" fill="none" stroke="currentColor" strokeWidth="1.8" />
                     <path d="M13 13l4 4" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
                   </svg>
-                  <input type="search" aria-label="Buscar ramo" placeholder="Buscar ramo…" value={buscaRamo} onChange={(e) => setBuscaRamo(e.target.value)} autoComplete="off" />
+                  <input
+                    type="search"
+                    aria-label="Buscar ramo"
+                    placeholder="Buscar ramo…"
+                    value={buscaRamo}
+                    onChange={(e) => setBuscaRamo(e.target.value)}
+                    autoComplete="off"
+                  />
                 </div>
                 <div className="cliente__ramos nova-cot__ramos">
                   {ramosVisiveis.map((r) => (
@@ -461,13 +476,17 @@ export function ModalNovaCotacao({ aberto, aoFechar, aoCriar }: { aberto: boolea
                 {marcados.map((ramoId) => {
                   const ramo = opcoes?.ramos.find((r) => r.id === ramoId);
                   const doRamo = (opcoes?.seguradoras ?? []).filter((s) => s.ramos.includes(ramoId));
-                  const lista = doRamo.length ? doRamo : opcoes?.seguradoras ?? [];
+                  const lista = doRamo.length ? doRamo : (opcoes?.seguradoras ?? []);
                   return (
                     <fieldset key={ramoId} className="cliente__cotacao">
                       <legend>
                         Seguradoras para <strong>{ramo?.nome}</strong> <small className="texto-discreto">({ramos[ramoId]!.length} marcadas)</small>
                       </legend>
-                      {!doRamo.length && <small className="cad-campo__ajuda">Nenhuma seguradora configurada para este ramo (Configurações › Seguradoras): mostrando todas.</small>}
+                      {!doRamo.length && (
+                        <small className="cad-campo__ajuda">
+                          Nenhuma seguradora configurada para este ramo (Configurações › Seguradoras): mostrando todas.
+                        </small>
+                      )}
                       <div className="cad-multi">
                         {lista.map((s) => (
                           <label key={s.id} className="cad-checkbox">

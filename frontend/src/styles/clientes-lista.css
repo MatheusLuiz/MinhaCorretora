@@ -1,0 +1,107 @@
+/* ─────────── Buscar cliente (lista) ─────────── */
+.clientes-lista {
+  max-height: calc(100vh - 14rem);
+  overflow: auto;
+}
+
+.clientes-lista__nome {
+  font-weight: 600;
+}
+
+.clientes-lista__pj {
+  margin-left: 0.4rem;
+  padding: 0 0.35rem;
+  border-radius: 4px;
+  background: var(--bg);
+  color: var(--text-muted);
+  font-size: 0.6875rem;
+  font-weight: 700;
+}
+
+.clientes-lista__contato span,
+.clientes-lista__contato small {
+  display: block;
+  max-width: 17rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.clientes-lista__contato span {
+  font-variant-numeric: tabular-nums;
+}
+
+.clientes-lista__contato small {
+  color: var(--text-muted);
+  font-size: 0.75rem;
+}
+
+/* Lista de clientes aberta pelo dashboard: o filtro aparece como etiqueta removível. */
+.filtro-dashboard {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+  margin: 0 0 0.75rem;
+  font-size: 0.875rem;
+}
+
+.filtro-dashboard__voltar {
+  color: var(--accent);
+  text-decoration: none;
+}
+
+.filtro-dashboard__voltar:hover {
+  text-decoration: underline;
+}
+
+.filtro-dashboard__chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  padding: 0.25rem 0.25rem 0.25rem 0.75rem;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  color: var(--text);
+  font-weight: 600;
+}
+
+.filtro-dashboard__titulo {
+  font-weight: 400;
+  color: var(--text-muted, inherit);
+}
+
+.filtro-dashboard__chip button {
+  border: 0;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  width: 1.5rem;
+  height: 1.5rem;
+  border-radius: 999px;
+  font-size: 1rem;
+  line-height: 1;
+}
+
+.filtro-dashboard__chip button:hover,
+.filtro-dashboard__chip button:focus-visible {
+  background: color-mix(in srgb, var(--accent) 22%, transparent);
+}
+
+a.botao--inativo {
+  opacity: 0.6;
+  pointer-events: none;
+}
+
+/* Nº das apólices na lista aberta pelo dashboard (pode haver mais de uma). */
+.clientes-lista__apolices {
+  font-size: 0.8125rem;
+  max-width: 14rem;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+/* Ramos dentro da aba Cotação (usuário, 09/11/2026): a barra de busca fica
+   abaixo do título "Ramos a cotar", sem subir por cima dele. */
+.cliente__secao > .cliente__ramos-barra {
+  margin-top: 0;
+}

@@ -4,27 +4,28 @@
  *
  *   npm run importar:comissao-extrato -w backend -- --seguradora=Sancor --usuario=<email> "C:\...\REP-1.xlsx" "C:\...\REP-2.xlsx"
  */
-import "../src/env";
-import { existsSync, readFileSync } from "node:fs";
-import { basename } from "node:path";
-import { prisma } from "../src/lib/prisma";
-import { importarExtratos } from "../src/lib/importacao-comissao";
+import '../src/config/env';
+import { existsSync, readFileSync } from 'node:fs';
+import { basename } from 'node:path';
+import { prisma } from '../src/config/prisma';
+import { guardarArquivo, sha256 } from '../src/services/arquivos';
+import { importarExtratos } from '../src/services/importacao-comissao';
 
 const args = process.argv.slice(2);
 const opcao = (n: string) => args.find((a) => a.startsWith(`--${n}=`))?.slice(n.length + 3);
-const arquivos = args.filter((a) => !a.startsWith("--"));
-const nomeSeg = opcao("seguradora");
-const email = opcao("usuario");
+const arquivos = args.filter((a) => !a.startsWith('--'));
+const nomeSeg = opcao('seguradora');
+const email = opcao('usuario');
 if (!nomeSeg || !email || !arquivos.length || arquivos.some((a) => !existsSync(a))) {
   console.error('Uso: npm run importar:comissao-extrato -w backend -- --seguradora=<nome> --usuario=<email> "<arquivo>" [...]');
   process.exit(1);
 }
 
 (async () => {
-  const seg = await prisma.seguradora.findFirst({ where: { nome: { equals: nomeSeg, mode: "insensitive" } }, select: { id: true, nome: true } });
+  const seg = await prisma.seguradora.findFirst({ where: { nome: { equals: nomeSeg, mode: 'insensitive' } }, select: { id: true, nome: true } });
   if (!seg) throw new Error(`Seguradora "${nomeSeg}" não encontrada.`);
   const modelo = await prisma.importacao_modelo.findFirst({
-    where: { tipo: "comissao", ativo: true, sistema_ref: { seguradora_id: seg.id, ativo: true } },
+    where: { tipo: 'comissao', ativo: true, sistema_ref: { seguradora_id: seg.id, ativo: true } },
     select: { id: true },
   });
   if (!modelo) throw new Error(`A ${seg.nome} não tem modelo de comissão ativo (grupo Porto: importar pela Porto Seguro).`);
@@ -34,15 +35,18 @@ if (!nomeSeg || !email || !arquivos.length || arquivos.some((a) => !existsSync(a
   const ids: number[] = [];
   for (const f of arquivos) {
     const conteudo = readFileSync(f);
-    // o mesmo arquivo já guardado (rodada anterior): reaproveita
-    const mesmos = await prisma.comissao_arquivo.findMany({ where: { seguradora_id: seg.id, tamanho: conteudo.length }, select: { id: true, conteudo: true } });
-    const existente = mesmos.find((m) => Buffer.from(m.conteudo).equals(conteudo));
+    // o mesmo arquivo já guardado (rodada anterior, mesmo hash): reaproveita
+    const existente = await prisma.comissao_arquivo.findFirst({
+      where: { seguradora_id: seg.id, arquivo: { sha256: sha256(conteudo) } },
+      select: { id: true },
+    });
     if (existente) {
       ids.push(existente.id);
       continue;
     }
+    const g = await guardarArquivo({ nome: basename(f), bytes: conteudo, origem: 'comissao_extrato', usuarioId: usuario.id });
     const a = await prisma.comissao_arquivo.create({
-      data: { seguradora_id: seg.id, modelo_id: modelo.id, nome: basename(f), tamanho: conteudo.length, conteudo: new Uint8Array(conteudo), usuario_id: usuario.id },
+      data: { seguradora_id: seg.id, modelo_id: modelo.id, nome: g.nome, tamanho: g.tamanho, arquivo_id: g.id, usuario_id: usuario.id },
       select: { id: true },
     });
     ids.push(a.id);
@@ -55,7 +59,7 @@ if (!nomeSeg || !email || !arquivos.length || arquivos.some((a) => !existsSync(a
   );
 })()
   .catch((e) => {
-    console.error("Falhou:", e instanceof Error ? e.message : e);
+    console.error('Falhou:', e instanceof Error ? e.message : e);
     process.exitCode = 1;
   })
   .finally(() => prisma.$disconnect());

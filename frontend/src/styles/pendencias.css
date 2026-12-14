@@ -1,0 +1,88 @@
+/* ─── Pendências de importação (usuário, 13/11/2026): quadro do administrativo, 3 colunas ─── */
+.kanban--3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.kanban__coluna--pendente {
+  --kanban-cor: var(--atencao);
+}
+.kanban__coluna--importada {
+  --kanban-cor: var(--bom);
+}
+.kanban__coluna--descartada {
+  --kanban-cor: var(--critico);
+}
+.pendencia__linhas {
+  display: grid;
+  gap: 0.125rem;
+  font-size: 0.75rem;
+  color: var(--text-muted);
+}
+.pendencia__linhas strong {
+  color: var(--text);
+  font-weight: 600;
+}
+.pendencia__obs {
+  font-size: 0.75rem;
+  color: var(--text-muted);
+  font-style: italic;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 1100px) {
+  .kanban.kanban--3 {
+    grid-template-columns: repeat(3, minmax(14rem, 1fr));
+  }
+}
+@media (max-width: 720px) {
+  .kanban.kanban--3 {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.pendencia__data {
+  font-size: 0.75rem;
+  color: var(--text-muted);
+}
+
+/* ─── Pendentes do 1º pagamento (financeiro) e Pendências documentais (administrativo), 16/11/2026 ─── */
+.kanban__coluna--avencer {
+  --kanban-cor: var(--accent);
+}
+.kanban__coluna--vencida {
+  --kanban-cor: var(--critico);
+}
+.kanban__coluna--paga {
+  --kanban-cor: var(--bom);
+}
+.kanban__coluna--doc-pendente {
+  --kanban-cor: var(--atencao);
+}
+.kanban__coluna--doc-enviado {
+  --kanban-cor: var(--accent);
+}
+.kanban__coluna--doc-concluida {
+  --kanban-cor: var(--bom);
+}
+
+/* Aba Financeiro da ficha (25/11/2026): parcelas pagas agrupadas por apólice */
+.ficha__tabela .tabela tr.ficha__grupo:not(:first-child) td {
+  border-top: 2px solid var(--border);
+}
+.ficha__estorno {
+  color: var(--critico);
+}
+
+/* Ficha do cliente: ícone no lugar do número da aba (25/11/2026) */
+.cliente__aba-icone {
+  flex-shrink: 0;
+  opacity: 0.75;
+}
+.cliente__aba--ativa .cliente__aba-icone {
+  opacity: 1;
+  color: var(--accent);
+}
+
+/* Apólices da ficha: Produção e Produtor quebram linha, senão o prêmio sai da modal (25/11/2026) */
+.ficha__tabela .tabela td.ficha__quebra {
+  white-space: normal;
+  min-width: 7rem;
+  max-width: 10rem;
+}

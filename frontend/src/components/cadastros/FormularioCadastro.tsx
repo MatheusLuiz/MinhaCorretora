@@ -5,6 +5,7 @@ import { useCallback, useEffect, useId, useRef, useState, type FormEvent } from 
 import { Modal } from '@/components/Modal';
 import { api, ErroApi, mensagemDeErro } from '@/lib/api-cliente';
 import type { Campo, Definicao, Registro } from './tipos';
+import { soDigitos } from '@/lib/texto';
 
 type Valores = Record<string, unknown>;
 type OpcaoRef = { id: number; rotulo: string };
@@ -37,7 +38,11 @@ function valoresIniciais(def: Definicao, registro: Registro | null): Valores {
   return v;
 }
 
-const soDigitos = (v: unknown) => String(v ?? '').replace(/\D/g, '');
+/** Aba a mais no formulário do cadastro, com conteúdo próprio (ex.: Permissões). */
+export interface AbaExtra {
+  rotulo: string;
+  conteudo: React.ReactNode;
+}
 
 /**
  * Formulário de criar/editar, montado a partir da definição do backend.
@@ -56,6 +61,7 @@ export function FormularioCadastro({
   aberto,
   aoFechar,
   aoSalvar,
+  abasExtras,
 }: {
   definicao: Definicao;
   /** null = criar */
@@ -63,6 +69,8 @@ export function FormularioCadastro({
   aberto: boolean;
   aoFechar: () => void;
   aoSalvar: () => void;
+  /** Abas a mais, só ao editar (ex.: Permissões no perfil e no funcionário, 07/12/2026). Têm o próprio Salvar. */
+  abasExtras?: AbaExtra[];
 }): React.JSX.Element {
   const [valores, setValores] = useState<Valores>(() => valoresIniciais(definicao, registro));
   const [opcoesRef, setOpcoesRef] = useState<Record<string, OpcaoRef[]>>({});
@@ -73,8 +81,11 @@ export function FormularioCadastro({
   const idBase = useId();
   /** Aba atual, quando a definição tem abas (ex.: seguradora: Cadastro / Ramos). */
   const [aba, setAba] = useState(0);
-  const abas = definicao.abas?.length ? definicao.abas : null;
-  const camposVisiveis = abas ? definicao.campos.filter((c) => abas[aba]!.campos.includes(c.nome)) : definicao.campos;
+  const extras = registro ? (abasExtras ?? []) : [];
+  // Com abas extras e sem abas na definição, os campos viram a aba "Cadastro".
+  const abas = definicao.abas?.length ? definicao.abas : extras.length ? [{ rotulo: 'Cadastro', campos: definicao.campos.map((c) => c.nome) }] : null;
+  const emExtra = abas !== null && aba >= abas.length;
+  const camposVisiveis = abas ? definicao.campos.filter((c) => abas[Math.min(aba, abas.length - 1)]!.campos.includes(c.nome)) : definicao.campos;
 
   const campoIbge = definicao.campos.find((c) => c.consulta === 'ibge_municipio');
   // Editando um município que já tem código: liberado até o código mudar.
@@ -107,9 +118,12 @@ export function FormularioCadastro({
     };
   }, [aberto, buscarOpcoes]);
 
-  useEffect(() => () => {
-    if (temporizador.current) clearTimeout(temporizador.current);
-  }, []);
+  useEffect(
+    () => () => {
+      if (temporizador.current) clearTimeout(temporizador.current);
+    },
+    [],
+  );
 
   const definir = (nome: string, valor: unknown) => setValores((v) => ({ ...v, [nome]: valor }));
 
@@ -146,7 +160,10 @@ export function FormularioCadastro({
         ...(rua ? { tipo: rua.tipo, nome: rua.nome, bairro: rua.bairro ?? '' } : {}),
       }));
       if (r.fonte === 'base' && r.logradouro && r.logradouro.id !== registro?.id) {
-        setConsulta({ situacao: 'erro', mensagem: `Este CEP já está cadastrado: ${r.logradouro.tipo} ${r.logradouro.nome} (${r.municipio.nome} — ${r.estado.sigla}).` });
+        setConsulta({
+          situacao: 'erro',
+          mensagem: `Este CEP já está cadastrado: ${r.logradouro.tipo} ${r.logradouro.nome} (${r.municipio.nome} — ${r.estado.sigla}).`,
+        });
       } else {
         setConsulta({
           situacao: 'ok',
@@ -225,7 +242,9 @@ export function FormularioCadastro({
       <fieldset className="cad-campo cad-campo--largo" key={c.nome}>
         <legend>{c.rotulo}</legend>
         {itens.length === 0 ? (
-          <p className="cad-campo__ajuda">Nenhum ramo habilitado. Habilite os ramos que a seguradora opera na aba {abas?.find((a) => a.campos.includes(det.campoLigacao))?.rotulo ?? 'Ramos'}.</p>
+          <p className="cad-campo__ajuda">
+            Nenhum ramo habilitado. Habilite os ramos que a seguradora opera na aba {abas?.find((a) => a.campos.includes(det.campoLigacao))?.rotulo ?? 'Ramos'}.
+          </p>
         ) : (
           <div className="cad-detalhe">
             <table className="tabela cad-detalhe__tabela">
@@ -267,7 +286,11 @@ export function FormularioCadastro({
                           const opcoes = opcoesRef[`${c.nome}.${col.nome}`] ?? [];
                           return (
                             <td key={col.nome}>
-                              <select aria-label={rotuloCampo} value={String(l[col.nome] ?? '')} onChange={(e) => alterar(id, o.rotulo, col.nome, e.target.value ? Number(e.target.value) : null)}>
+                              <select
+                                aria-label={rotuloCampo}
+                                value={String(l[col.nome] ?? '')}
+                                onChange={(e) => alterar(id, o.rotulo, col.nome, e.target.value ? Number(e.target.value) : null)}
+                              >
                                 <option value="">{opcoes.length ? '— nenhuma —' : 'Nenhuma cadastrada'}</option>
                                 {opcoes.map((op) => (
                                   <option key={op.id} value={op.id}>
@@ -310,7 +333,12 @@ export function FormularioCadastro({
     const rotulo = (
       <label htmlFor={id}>
         {c.rotulo}
-        {c.obrigatorio && <span className="cad-campo__obrigatorio" aria-hidden="true"> *</span>}
+        {c.obrigatorio && (
+          <span className="cad-campo__obrigatorio" aria-hidden="true">
+            {' '}
+            *
+          </span>
+        )}
         {travado && <span className="cad-campo__auto"> · automático</span>}
       </label>
     );
@@ -333,7 +361,14 @@ export function FormularioCadastro({
         return (
           <div className="cad-campo cad-campo--largo" key={c.nome}>
             {rotulo}
-            <textarea id={id} rows={3} maxLength={c.max} value={String(valor ?? '')} onChange={(e) => definir(c.nome, e.target.value)} required={c.obrigatorio} />
+            <textarea
+              id={id}
+              rows={3}
+              maxLength={c.max}
+              value={String(valor ?? '')}
+              onChange={(e) => definir(c.nome, e.target.value)}
+              required={c.obrigatorio}
+            />
             {ajuda}
           </div>
         );
@@ -387,7 +422,10 @@ export function FormularioCadastro({
           return (
             <fieldset className="cad-campo cad-campo--largo" key={c.nome}>
               <legend>
-                {c.rotulo} <span className="cad-campo__auto">· {lista.length} de {ordenadas.length} habilitados</span>
+                {c.rotulo}{' '}
+                <span className="cad-campo__auto">
+                  · {lista.length} de {ordenadas.length} habilitados
+                </span>
               </legend>
               <ul className="cad-toggles">
                 {ordenadas.map((o) => {
@@ -427,9 +465,7 @@ export function FormularioCadastro({
                   <input
                     type="checkbox"
                     checked={lista.includes(String(o.valor))}
-                    onChange={(e) =>
-                      definir(c.nome, e.target.checked ? [...lista, String(o.valor)] : lista.filter((x) => x !== String(o.valor)))
-                    }
+                    onChange={(e) => definir(c.nome, e.target.checked ? [...lista, String(o.valor)] : lista.filter((x) => x !== String(o.valor)))}
                   />
                   {o.rotulo}
                 </label>
@@ -470,9 +506,9 @@ export function FormularioCadastro({
       aoFechar={aoFechar}
       titulo={registro ? `Editar ${definicao.singular}` : `Novo ${definicao.singular}`}
       descricao={registro ? String(registro.nome ?? registro.sigla ?? '') : undefined}
-      tamanho={definicao.campos.some((c) => c.detalhe) ? 'largo' : 'medio'}
+      tamanho={extras.length || definicao.campos.some((c) => c.detalhe) ? 'largo' : 'medio'}
     >
-      <form className="cad-form" onSubmit={(e) => void enviar(e)}>
+      <div className="cad-form">
         {abas && (
           <div className="cad-abas" role="tablist" aria-label={`Seções de ${definicao.singular}`}>
             {abas.map((a, i) => {
@@ -493,28 +529,48 @@ export function FormularioCadastro({
                 </button>
               );
             })}
+            {extras.map((x, i) => (
+              <button
+                key={x.rotulo}
+                type="button"
+                role="tab"
+                aria-selected={aba === abas.length + i}
+                className={`cad-aba${aba === abas.length + i ? ' cad-aba--ativa' : ''}`}
+                onClick={() => setAba(abas.length + i)}
+              >
+                {x.rotulo}
+              </button>
+            ))}
           </div>
         )}
-        <div className="cad-form__campos" role={abas ? 'tabpanel' : undefined}>
-          {camposVisiveis.map(renderizarCampo)}
-        </div>
+        {/* As abas extras ficam montadas (hidden): trocar de aba não perde o que foi marcado e não salvo. */}
+        {extras.map((x, i) => (
+          <div key={x.rotulo} role="tabpanel" hidden={aba !== (abas?.length ?? 0) + i}>
+            {x.conteudo}
+          </div>
+        ))}
+        <form className="cad-form__corpo" hidden={emExtra} onSubmit={(e) => void enviar(e)}>
+          <div className="cad-form__campos" role={abas ? 'tabpanel' : undefined}>
+            {camposVisiveis.map(renderizarCampo)}
+          </div>
 
-        {erro && (
-          <p className="alerta alerta--erro" role="alert" aria-live="assertive">
-            {erro}
-          </p>
-        )}
+          {erro && (
+            <p className="alerta alerta--erro" role="alert" aria-live="assertive">
+              {erro}
+            </p>
+          )}
 
-        <div className="cad-acoes-form">
-          {salvarBloqueado && <span className="cad-acoes-form__dica">Informe um código IBGE válido para liberar o Salvar.</span>}
-          <button type="button" className="botao botao--discreto" onClick={aoFechar} disabled={salvando}>
-            Cancelar
-          </button>
-          <button type="submit" className="botao botao--primario" disabled={salvando || salvarBloqueado}>
-            {salvando ? 'Salvando…' : 'Salvar'}
-          </button>
-        </div>
-      </form>
+          <div className="cad-acoes-form">
+            {salvarBloqueado && <span className="cad-acoes-form__dica">Informe um código IBGE válido para liberar o Salvar.</span>}
+            <button type="button" className="botao botao--discreto" onClick={aoFechar} disabled={salvando}>
+              Cancelar
+            </button>
+            <button type="submit" className="botao botao--primario" disabled={salvando || salvarBloqueado}>
+              {salvando ? 'Salvando…' : 'Salvar'}
+            </button>
+          </div>
+        </form>
+      </div>
     </Modal>
   );
 }

@@ -1,0 +1,410 @@
+/* ─────────── Cotações em quadro (Kanban; usuário, 09/11/2026) ───────────
+   Cabe na tela: o painel vira coluna flexível e o quadro ocupa o resto da
+   altura; cada coluna rola por dentro. Visual leve (usuário: "ficou muito
+   quadrado"): colunas sem moldura, cartões arredondados com sombra suave,
+   cabeçalho com bolinha de cor, botões discretos. */
+.painel--quadro {
+  display: flex;
+  flex-direction: column;
+  max-width: 100rem;
+}
+
+.painel--quadro > .cad-barra,
+.painel--quadro > .alerta,
+.painel--quadro > .painel__cabecalho {
+  flex-shrink: 0;
+}
+
+.kanban {
+  --kanban-raio: 14px;
+  --kanban-cor: var(--text-muted);
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 1rem;
+}
+
+.kanban__coluna {
+  --kanban-cor: var(--text-muted);
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  border-radius: calc(var(--kanban-raio) + 4px);
+  background: color-mix(in srgb, var(--kanban-cor) 6%, transparent);
+  transition:
+    background-color 150ms ease,
+    box-shadow 150ms ease;
+}
+
+.kanban__coluna--renovar {
+  --kanban-cor: var(--marca-azul, #0089cf);
+}
+.kanban__coluna--Em-andamento {
+  --kanban-cor: var(--accent);
+}
+.kanban__coluna--Aguardando-retorno {
+  --kanban-cor: var(--atencao);
+}
+.kanban__coluna--Fechada {
+  --kanban-cor: var(--bom);
+}
+.kanban__coluna--Perdida {
+  --kanban-cor: var(--critico);
+}
+
+.kanban__coluna--alvo {
+  background: color-mix(in srgb, var(--kanban-cor) 14%, transparent);
+  box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--kanban-cor) 45%, transparent);
+}
+
+.kanban__cabecalho {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.875rem 1rem 0.5rem;
+}
+
+.kanban__cabecalho::before {
+  content: '';
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 999px;
+  background: var(--kanban-cor);
+  flex-shrink: 0;
+}
+
+.kanban__cabecalho h2 {
+  margin: 0;
+  font-size: 0.875rem;
+  font-weight: 700;
+  flex: 1;
+}
+
+.kanban__qtd {
+  min-width: 1.5rem;
+  padding: 0.0625rem 0.5rem;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--kanban-cor) 16%, transparent);
+  color: var(--kanban-cor);
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-align: center;
+}
+
+.kanban__cartoes {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 0.375rem 0.625rem 0.75rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.625rem;
+  scrollbar-width: thin;
+}
+
+.kanban__vazio {
+  margin: 1.5rem 0.5rem;
+  font-size: 0.75rem;
+  color: var(--text-muted);
+  text-align: center;
+}
+
+.kanban__cartao {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  padding: 0.75rem 0.875rem;
+  border: 0;
+  border-radius: var(--kanban-raio);
+  background: var(--surface);
+  box-shadow:
+    0 1px 2px rgb(15 23 42 / 6%),
+    0 2px 8px rgb(15 23 42 / 5%);
+  cursor: pointer;
+  transition:
+    box-shadow 150ms ease,
+    transform 150ms ease;
+}
+
+.kanban__cartao[draggable='true'] {
+  cursor: grab;
+}
+
+.kanban__cartao:hover,
+.kanban__cartao:focus-visible {
+  outline: none;
+  transform: translateY(-1px);
+  box-shadow:
+    0 2px 4px rgb(15 23 42 / 8%),
+    0 8px 20px rgb(15 23 42 / 10%),
+    0 0 0 1.5px color-mix(in srgb, var(--kanban-cor) 55%, transparent);
+}
+
+.kanban__cartao--arrastando {
+  opacity: 0.45;
+}
+
+.kanban__topo {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.6875rem;
+}
+
+.kanban__ramo {
+  padding: 0.125rem 0.5rem;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--kanban-cor) 12%, transparent);
+  color: color-mix(in srgb, var(--kanban-cor) 85%, var(--text));
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.kanban__num {
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.kanban__cliente {
+  font-size: 0.875rem;
+  font-weight: 650;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+.kanban__tipo {
+  font-size: 0.75rem;
+  color: var(--text-muted);
+}
+
+.kanban__valor {
+  display: flex;
+  align-items: baseline;
+  gap: 0.375rem;
+  flex-wrap: wrap;
+  margin-top: 0.125rem;
+}
+
+.kanban__valor strong {
+  font-size: 1rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.kanban__valor small {
+  font-size: 0.75rem;
+  color: var(--text-muted);
+}
+
+.kanban__rodape {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-top: 0.125rem;
+}
+
+.kanban__progresso {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  font-size: 0.6875rem;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.kanban__barra {
+  width: 3rem;
+  height: 0.25rem;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--text-muted) 18%, transparent);
+  overflow: hidden;
+}
+
+.kanban__barra span {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--kanban-cor);
+}
+
+.kanban__resp {
+  display: grid;
+  place-items: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--kanban-cor) 16%, var(--surface));
+  color: color-mix(in srgb, var(--kanban-cor) 80%, var(--text));
+  font-size: 0.625rem;
+  font-weight: 700;
+}
+
+/* A renovar: cartão de APÓLICE (não de cotação), com o prazo até o vencimento. */
+.kanban__cartao--renovar {
+  cursor: default;
+}
+
+.kanban__prazo {
+  white-space: nowrap;
+  color: var(--text-muted);
+  font-weight: 600;
+}
+
+.kanban__prazo--urgente {
+  padding: 0.0625rem 0.4rem;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--critico) 12%, transparent);
+  color: var(--critico);
+}
+
+/* Ações do cartão: links discretos (aparecem ao passar o mouse; na renovação, sempre). */
+.kanban__acoes {
+  display: none;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.875rem;
+  padding-top: 0.25rem;
+}
+
+.kanban__cartao:hover .kanban__acoes,
+.kanban__cartao:focus-within .kanban__acoes,
+.kanban__acoes--sempre {
+  display: flex;
+}
+
+.kanban__acoes button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 0.75rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.kanban__acoes button:hover,
+.kanban__acoes button:focus-visible {
+  color: var(--kanban-cor);
+  text-decoration: underline;
+  outline: none;
+}
+
+.kanban__acoes--sempre button {
+  color: var(--kanban-cor);
+}
+
+.kanban__acoes--sempre button::after {
+  content: ' →';
+}
+
+@media (max-width: 1100px) {
+  .kanban {
+    grid-template-columns: repeat(5, minmax(14rem, 1fr));
+    overflow-x: auto;
+  }
+}
+
+@media (max-width: 720px) {
+  .painel--quadro {
+    height: auto;
+  }
+
+  .kanban {
+    grid-template-columns: minmax(0, 1fr);
+    overflow: visible;
+  }
+
+  .kanban__cartoes {
+    max-height: 22rem;
+  }
+}
+
+/* Quadro mais compacto (usuário, 09/11/2026, print em tela baixa e tema escuro):
+   botão "Nova cotação" na linha da pesquisa; cartão com contorno suave que
+   aparece nos dois temas; rolagem fina; menos espaço vertical. */
+.cotacoes__nova {
+  padding: 0.4375rem 0.875rem;
+  white-space: nowrap;
+}
+
+.painel--quadro {
+  padding-top: 1rem;
+  gap: 0.75rem;
+}
+
+.kanban__cartoes {
+  gap: 0.5rem;
+  padding: 0.25rem 0.5rem 0.625rem;
+  scrollbar-width: thin;
+  scrollbar-color: transparent transparent;
+}
+
+.kanban__cartoes:hover {
+  scrollbar-color: color-mix(in srgb, var(--text-muted) 45%, transparent) transparent;
+}
+
+.kanban__cartoes::-webkit-scrollbar {
+  width: 6px;
+}
+
+.kanban__cartoes::-webkit-scrollbar-thumb {
+  border-radius: 999px;
+  background: transparent;
+}
+
+.kanban__cartoes:hover::-webkit-scrollbar-thumb {
+  background: color-mix(in srgb, var(--text-muted) 45%, transparent);
+}
+
+.kanban__cartao {
+  gap: 0.2rem;
+  padding: 0.625rem 0.75rem;
+  border: 1px solid color-mix(in srgb, var(--text) 8%, transparent);
+}
+
+.kanban__cabecalho {
+  padding: 0.75rem 0.875rem 0.375rem;
+}
+
+.kanban__fim {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  min-width: 0;
+}
+
+.kanban__grupo {
+  font-size: 0.6875rem;
+  color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.kanban__link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--kanban-cor);
+  font: inherit;
+  font-size: 0.75rem;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.kanban__link:hover,
+.kanban__link:focus-visible {
+  text-decoration: underline;
+  outline: none;
+}
+
+.kanban__link:disabled {
+  opacity: 0.6;
+  cursor: progress;
+}

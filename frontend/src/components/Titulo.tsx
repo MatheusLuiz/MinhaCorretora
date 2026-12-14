@@ -37,15 +37,7 @@ export function useTitulo(): TituloContextValor {
  * Cabeçalho padrão de página. Título e subtítulo vão para a topbar; aqui fica
  * só o que é da página (`acoes`, alinhadas à direita).
  */
-export function CabecalhoPainel({
-  titulo,
-  descricao,
-  acoes,
-}: {
-  titulo: string;
-  descricao?: string;
-  acoes?: React.ReactNode;
-}): React.JSX.Element | null {
+export function CabecalhoPainel({ titulo, descricao, acoes }: { titulo: string; descricao?: string; acoes?: React.ReactNode }): React.JSX.Element | null {
   const { definir } = useTitulo();
 
   useEffect(() => {

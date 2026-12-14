@@ -8,6 +8,8 @@ import { Icone, type NomeIcone } from '@/components/Icone';
 import { cardsVisiveis, ModalConfiguracoes } from '@/components/configuracoes/ModalConfiguracoes';
 import { ModalCliente } from '@/components/clientes/ModalCliente';
 import { ModalNovoAtendimento } from '@/components/atendimentos/ModalNovoAtendimento';
+import { CATALOGO_ATALHOS } from '@/lib/atalhos';
+import { api } from '@/lib/api-cliente';
 
 /**
  * Navegação lateral que expande ao passar o mouse (modelo do projeto antigo).
@@ -64,19 +66,20 @@ type Entrada = ItemSimples | Grupo;
  */
 const NAVEGACAO: Entrada[] = [
   { tipo: 'item', rotulo: 'Início', para: '/', icone: 'inicio' },
-  // Dashboard é grupo (usuário, 09/11/2026): um item por dashboard, todos na tela "dashboard".
+  // Dashboard é grupo (usuário, 09/11/2026): um item (e uma permissão) por dashboard (07/12/2026).
   {
     tipo: 'grupo',
     rotulo: 'Dashboard',
     icone: 'dashboards',
     filhos: [
-      { tipo: 'item', rotulo: 'Produção', para: '/dashboard/producao', icone: 'producao', tela: 'dashboard' },
+      { tipo: 'item', rotulo: 'Produção', para: '/dashboard/producao', icone: 'producao', tela: 'dashboard_producao' },
       // Projeção de renovação do ciclo dez→nov (usuário, 12/11/2026)
-      { tipo: 'item', rotulo: 'Projeção', para: '/dashboard/projecao', icone: 'renovacoes', tela: 'dashboard' },
+      { tipo: 'item', rotulo: 'Projeção', para: '/dashboard/projecao', icone: 'renovacoes', tela: 'dashboard_projecao' },
       // Ciclo contra o ciclo anterior (usuário, 12/11/2026, desenho do chefe)
-      { tipo: 'item', rotulo: 'Comparativo', para: '/dashboard/comparativo', icone: 'dashboards', tela: 'dashboard' },
+      { tipo: 'item', rotulo: 'Comissões', para: '/dashboard/comparativo', icone: 'percentual', tela: 'dashboard_comparativo' },
       // Vendas de carros das lojas × seguros (usuário, 11/11/2026)
-      { tipo: 'item', rotulo: 'Vendas × Seguros', para: '/dashboard/vendas', icone: 'dashboards', tela: 'dashboard' },
+      // Comissão dos extratos que não casou com apólice do sistema (usuário, 03/12/2026)
+      { tipo: 'item', rotulo: 'Comissão sem vínculo', para: '/dashboard/sem-vinculo', icone: 'dashboards', tela: 'dashboard_sem_vinculo' },
     ],
   },
   {
@@ -129,7 +132,10 @@ const NAVEGACAO: Entrada[] = [
     filhos: [
       { tipo: 'item', rotulo: 'Clientes', para: '/relatorios/clientes', icone: 'clientes', tela: 'relatorio_clientes' },
       { tipo: 'item', rotulo: 'Comissão', para: '/relatorios/comissao', icone: 'comissoes', tela: 'relatorio_comissao' },
-      { tipo: 'item', rotulo: 'Pendências administrativas', para: '/relatorios/pendencias', icone: 'integracao', tela: 'relatorio_pendencias' },
+      // Pendências administrativas: saiu do menu (usuário, 01/12/2026: "pode acabar com a opção"). Só
+      // escondida: a tela /relatorios/pendencias, a permissão e os dados continuam (as pendências
+      // seguem em Administrativo › Pendências de importação).
+      // { tipo: 'item', rotulo: 'Pendências administrativas', para: '/relatorios/pendencias', icone: 'integracao', tela: 'relatorio_pendencias' },
     ],
   },
   // Administrativo (usuário, 13/11/2026: "crie na sidebar a opção de administrativo. e ali coloque o novo
@@ -152,7 +158,10 @@ const NAVEGACAO: Entrada[] = [
   // Configurações do rodapé (ver ModalConfiguracoes).
 ];
 
-export function Sidebar({ permissoes }: { permissoes: PermissaoMenu[] }): React.JSX.Element {
+/** Estrela do item (atalho do Início): marcado e a ação de alternar. Null = tela sem estrela. */
+type Estrela = { marcado: boolean; alternar: () => void } | null;
+
+export function Sidebar({ permissoes, atalhos }: { permissoes: PermissaoMenu[]; atalhos: string[] }): React.JSX.Element {
   const telasVisiveis = permissoes.filter((p) => p.visualizar).map((p) => p.codigo);
   const pathname = usePathname();
   const router = useRouter();
@@ -163,6 +172,24 @@ export function Sidebar({ permissoes }: { permissoes: PermissaoMenu[] }): React.
   const [configAberto, setConfigAberto] = useState(false);
   const [modalAberta, setModalAberta] = useState<ModalMenu | null>(null);
   const temporizador = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // Atalhos do Início marcados com estrela (09/12/2026): muda na hora e grava no banco; o Início recarrega.
+  const [marcados, setMarcados] = useState<string[]>(atalhos);
+  const estrelaDe = (item: ItemSimples): Estrela => {
+    if (item.modal || !CATALOGO_ATALHOS[item.para]) return null;
+    const marcado = marcados.includes(item.para);
+    return {
+      marcado,
+      alternar: () => {
+        setMarcados((m) => (marcado ? m.filter((x) => x !== item.para) : [...m, item.para]));
+        api<{ atalhos: string[] }>('/api/preferencias/atalhos', { metodo: 'PUT', corpo: { para: item.para, marcado: !marcado } })
+          .then((r) => {
+            setMarcados(r.atalhos);
+            if (pathname === '/') router.refresh();
+          })
+          .catch(() => setMarcados(atalhos));
+      },
+    };
+  };
 
   const expandida = fixada || sobreposta;
 
@@ -235,9 +262,9 @@ export function Sidebar({ permissoes }: { permissoes: PermissaoMenu[] }): React.
         <div className="sidebar__topo">
           {/* Duas imagens: a marca é legível a 36 px; o logo completo vira borrão nesse tamanho. */}
           {/* eslint-disable-next-line @next/next/no-img-element -- PNGs pequenos, mesmo comportamento do modelo */}
-          <img className="sidebar__marca" src="/marca.svg" alt="" width={36} height={36} />
+          <img className="sidebar__marca" src="/marca-minhacorretora.png" alt="" width={36} height={36} />
           {/* eslint-disable-next-line @next/next/no-img-element -- idem */}
-          <img className="sidebar__logo" src="/logo.svg" alt="MinhaCorretora" width={140} height={40} />
+          <img className="sidebar__logo" src="/logo-minhacorretora.png" alt="MinhaCorretora" width={140} height={40} />
 
           <button
             type="button"
@@ -255,7 +282,7 @@ export function Sidebar({ permissoes }: { permissoes: PermissaoMenu[] }): React.
           {visiveis.map((entrada) =>
             entrada.tipo === 'item' ? (
               <li key={entrada.para}>
-                <ItemLink item={entrada} expandida={expandida} ativo={pathname === entrada.para} aoAbrirModal={setModalAberta} />
+                <ItemLink item={entrada} expandida={expandida} ativo={pathname === entrada.para} aoAbrirModal={setModalAberta} estrela={estrelaDe(entrada)} />
               </li>
             ) : (
               <li key={entrada.rotulo}>
@@ -267,6 +294,7 @@ export function Sidebar({ permissoes }: { permissoes: PermissaoMenu[] }): React.
                   aoAlternar={alternarGrupo}
                   pathname={pathname}
                   aoAbrirModal={setModalAberta}
+                  estrelaDe={estrelaDe}
                 />
               </li>
             ),
@@ -319,12 +347,14 @@ function ItemLink({
   ativo,
   filho = false,
   aoAbrirModal,
+  estrela = null,
 }: {
   item: ItemSimples;
   expandida: boolean;
   ativo: boolean;
   filho?: boolean;
   aoAbrirModal: (m: ModalMenu) => void;
+  estrela?: Estrela;
 }): React.JSX.Element {
   if (item.modal) {
     const modal = item.modal;
@@ -344,7 +374,7 @@ function ItemLink({
       </button>
     );
   }
-  return (
+  const link = (
     <Link
       href={item.para}
       className={`sidebar__link${filho ? ' sidebar__link--filho' : ''}${ativo ? ' sidebar__link--ativo' : ''}`}
@@ -358,6 +388,25 @@ function ItemLink({
       </span>
       <span className="sidebar__rotulo">{item.rotulo}</span>
     </Link>
+  );
+  // Estrela só com a barra aberta (recolhida não há espaço); botão ao lado do link, não dentro dele.
+  if (!estrela || !expandida) return link;
+  return (
+    <div className="sidebar__com-estrela">
+      {link}
+      <button
+        type="button"
+        className={`sidebar__estrela${estrela.marcado ? ' sidebar__estrela--marcada' : ''}`}
+        onClick={estrela.alternar}
+        aria-pressed={estrela.marcado}
+        title={estrela.marcado ? 'Tirar dos atalhos do Início' : 'Pôr nos atalhos do Início'}
+      >
+        <span aria-hidden="true">{estrela.marcado ? '★' : '☆'}</span>
+        <span className="visualmente-oculto">
+          {estrela.marcado ? `Tirar ${item.rotulo} dos atalhos do Início` : `Pôr ${item.rotulo} nos atalhos do Início`}
+        </span>
+      </button>
+    </div>
   );
 }
 
@@ -374,6 +423,7 @@ function GrupoSanfona({
   aoAlternar,
   pathname,
   aoAbrirModal,
+  estrelaDe,
   filho = false,
 }: {
   grupo: Grupo;
@@ -383,6 +433,7 @@ function GrupoSanfona({
   aoAlternar: (caminho: string) => void;
   pathname: string;
   aoAbrirModal: (m: ModalMenu) => void;
+  estrelaDe: (item: ItemSimples) => Estrela;
   filho?: boolean;
 }): React.JSX.Element {
   const idSubmenu = useId();
@@ -415,7 +466,7 @@ function GrupoSanfona({
         {grupo.filhos.map((f) =>
           f.tipo === 'item' ? (
             <li key={f.para}>
-              <ItemLink item={f} expandida={expandida} ativo={pathname === f.para} filho aoAbrirModal={aoAbrirModal} />
+              <ItemLink item={f} expandida={expandida} ativo={pathname === f.para} filho aoAbrirModal={aoAbrirModal} estrela={estrelaDe(f)} />
             </li>
           ) : (
             <li key={f.rotulo}>
@@ -427,6 +478,7 @@ function GrupoSanfona({
                 aoAlternar={aoAlternar}
                 pathname={pathname}
                 aoAbrirModal={aoAbrirModal}
+                estrelaDe={estrelaDe}
                 filho
               />
             </li>

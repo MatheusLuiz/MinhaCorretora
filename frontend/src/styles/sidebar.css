@@ -80,7 +80,9 @@
   object-fit: contain;
   object-position: left center;
   opacity: 0;
-  transition: opacity var(--sidebar-transicao), width var(--sidebar-transicao);
+  transition:
+    opacity var(--sidebar-transicao),
+    width var(--sidebar-transicao);
 }
 
 .sidebar__fixar {
@@ -97,7 +99,9 @@
   cursor: pointer;
   opacity: 0;
   pointer-events: none;
-  transition: opacity var(--sidebar-transicao), color 120ms ease;
+  transition:
+    opacity var(--sidebar-transicao),
+    color 120ms ease;
 }
 
 .sidebar--expandida .sidebar__logo,
@@ -175,7 +179,9 @@
   white-space: nowrap;
   cursor: pointer;
 
-  transition: background-color 120ms ease, color 120ms ease;
+  transition:
+    background-color 120ms ease,
+    color 120ms ease;
 }
 
 .sidebar__link:hover {
@@ -205,7 +211,9 @@
   text-overflow: ellipsis;
   opacity: 0;
   transform: translateX(-4px);
-  transition: opacity var(--sidebar-transicao), transform var(--sidebar-transicao);
+  transition:
+    opacity var(--sidebar-transicao),
+    transform var(--sidebar-transicao);
 }
 
 .sidebar--expandida .sidebar__rotulo,
@@ -246,7 +254,9 @@
   display: grid;
   place-items: center;
   opacity: 0;
-  transition: opacity var(--sidebar-transicao), rotate 180ms ease;
+  transition:
+    opacity var(--sidebar-transicao),
+    rotate 180ms ease;
 }
 
 .sidebar--expandida .sidebar__seta,
@@ -348,8 +358,52 @@
 @media (prefers-reduced-motion: reduce) {
   .sidebar,
   .sidebar__rotulo,
-    .sidebar__seta,
+  .sidebar__seta,
   .sidebar__fixar {
     transition: none;
+  }
+}
+
+/* Estrela do atalho do Início (usuário, 09/12/2026): à direita do item, só com a barra aberta. Apagada até passar o
+   mouse no item; marcada fica sempre visível. */
+.sidebar__com-estrela {
+  position: relative;
+}
+.sidebar__com-estrela .sidebar__link {
+  padding-right: 2rem;
+}
+.sidebar__estrela {
+  position: absolute;
+  top: 50%;
+  right: 0.25rem;
+  transform: translateY(-50%);
+  display: grid;
+  place-items: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 1rem;
+  line-height: 1;
+  cursor: pointer;
+  opacity: 0;
+}
+.sidebar__com-estrela:hover .sidebar__estrela,
+.sidebar__estrela:focus-visible,
+.sidebar__estrela--marcada {
+  opacity: 1;
+}
+.sidebar__estrela:hover {
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  color: var(--accent);
+}
+.sidebar__estrela--marcada {
+  color: #d99a00;
+}
+@media (hover: none) {
+  .sidebar__estrela {
+    opacity: 1;
   }
 }

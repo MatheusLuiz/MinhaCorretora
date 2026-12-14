@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { porcento } from '@/lib/formatos';
 
 /**
  * Gráfico de linhas em SVG (usuário, 12/11/2026: dashboard Comparativo). Sem biblioteca: um eixo só,
@@ -119,7 +120,13 @@ export function GraficoLinhas({ titulo, rotulosX, series, formatar, formatarEixo
               />
             )}
             {rotulosX.map((r, i) => (
-              <text key={r + i} x={x(i)} y={H - 4} textAnchor="middle" className={`grafico-linhas__eixo${i === marcar ? ' grafico-linhas__eixo--marcado' : ''}`}>
+              <text
+                key={r + i}
+                x={x(i)}
+                y={H - 4}
+                textAnchor="middle"
+                className={`grafico-linhas__eixo${i === marcar ? ' grafico-linhas__eixo--marcado' : ''}`}
+              >
                 {r}
               </text>
             ))}
@@ -142,25 +149,30 @@ export function GraficoLinhas({ titulo, rotulosX, series, formatar, formatarEixo
                   ))}
               </g>
             )}
-            <rect x={ML - 16} y={0} width={Math.max(0, W - ML - MR + 32)} height={H} fill="transparent" onPointerMove={mover} onPointerLeave={() => setFoco(null)} />
+            <rect
+              x={ML - 16}
+              y={0}
+              width={Math.max(0, W - ML - MR + 32)}
+              height={H}
+              fill="transparent"
+              onPointerMove={mover}
+              onPointerLeave={() => setFoco(null)}
+            />
           </svg>
         )}
         {foco !== null && ref && (
-          <div
-            className="grafico-linhas__dica"
-            style={x(foco) > W / 2 ? { right: W - x(foco) + 12 } : { left: x(foco) + 12 }}
-            role="status"
-          >
+          <div className="grafico-linhas__dica" style={x(foco) > W / 2 ? { right: W - x(foco) + 12 } : { left: x(foco) + 12 }} role="status">
             {series.map((s) => (
               <div key={s.nome}>
                 <i style={{ background: s.cor }} />
-                {s.rotulos?.[foco] ?? `${rotulosX[foco]} · ${s.nome}`}: <strong>{temValor(s, foco) ? formatar(s.valores[foco] ?? 0) : 'ainda sem dados'}</strong>
+                {s.rotulos?.[foco] ?? `${rotulosX[foco]} · ${s.nome}`}:{' '}
+                <strong>{temValor(s, foco) ? formatar(s.valores[foco] ?? 0) : 'ainda sem dados'}</strong>
               </div>
             ))}
             {variacao !== null && Number.isFinite(variacao) && (
               <div className={variacao >= 0 ? 'variacao variacao--alta' : 'variacao variacao--baixa'}>
                 {variacao >= 0 ? '▲ +' : '▼ '}
-                {(variacao * 100).toFixed(1).replace('.', ',')}%
+                {porcento(variacao * 100)}
               </div>
             )}
           </div>
